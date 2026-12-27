@@ -187,12 +187,25 @@ Before taking ANY action, running ANY command, writing ANY code, or answering an
 - **Diff artifacts before blaming the build.** When two configs behave differently,
   byte-compare the outputs first — identical bytes mean the cause is environmental,
   not the code you just changed.
+- **Your own artifacts are suspects, not baselines.** When a repro involves a file
+  you produced (a dump, extraction, generated fixture), establish its provenance
+  from your own session history and check it against an independent known-good
+  source *before* suspecting or patching the external layer. "My artifact + a tool
+  that agrees with it" is an equivalence oracle, not a correctness oracle. Never
+  ask the user where a file you created came from. (2026-12-27: my 160K CP/M-86
+  extraction from a MAME zip was half of a 320K disk; hours went into patching the
+  emulator before the known-good master — one download away — ended the case.)
+- **Round-trip a format parse before building on it.** A parsed claim ("the
+  directory is empty", "the file list is gone") is a hypothesis until your parser
+  reconstructs a content listing known to be true.
 - **Outlier-first, not sweep.** When comparing two systems, hunt the large
   divergences and dig into one; don't methodically touch every small difference.
 - **Falsify inherited "intermittent/race" framing** with data-content checks before
   chasing timing.
 - **Treat a user's "my guess is X" as a starting suggestion, not a constraint** —
-  widen the candidate list and probe.
+  widen the candidate list and probe. Test the guess's *substance*, not its literal
+  wording: "it's a single-sided image" is refuted by "the file isn't interleaved"
+  while the real claim (side-1 content missing) was true.
 - **Surprise tripwire — reset to the smallest decoupled repro; don't wait to
   *feel* it's weird.** Fire on an objective trigger, not a mood. STOP and rebuild
   a minimal, ONE-variable repro (decouple data from code path) the moment ANY of
