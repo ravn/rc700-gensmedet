@@ -125,24 +125,24 @@ FORMAT_MINI		EQU	FMTENT_MINI-FMTENT_SSSD	; indeks 2, offset 16
 	JP	MAIN			; 0100H
 
 ; ===== Variables (0103H-010FH) =====
-TRKHI_BCD:	DB	0			; track counter hundreds BCD
-TRKLO_BCD:	DB	0			; track counter tens+units BCD
+TRKHI_BCD:	DB	0		; track counter hundreds BCD
+TRKLO_BCD:	DB	0		; track counter tens+units BCD
 	DB	0			; 0105 unused
-CURRENT_SIDE:	DB	0			; current side (0 or 1)
-FORMAT_TYPE:	DB	8			; format type: 0=SSSD  8=DSDD-8"  10H=DSDD-5.25"
+CURRENT_SIDE:	DB	0		; current side (0 or 1)
+FORMAT_TYPE:	DB	8		; format type: 0=SSSD  8=DSDD-8"  10H=DSDD-5.25"
 	DB	0			; high byte of FORMAT_TYPE word (LD HL,(FORMAT_TYPE) reads 2 bytes)
-DRIVE_NUM:	DB	0			; drive select (0=A, 1=B)
-FIRST_DATA_CYL:	DB	0			; sides flag: 0=SS, 1=DS (also = first data cylinder)
+DRIVE_NUM:	DB	0		; drive select (0=A, 1=B)
+FIRST_DATA_CYL:	DB	0		; sides flag: 0=SS, 1=DS (also = first data cylinder)
 LAST_CYLINDER:	DB	0		; last cylinder (loaded from format table at runtime)
-CURRENT_CYL:	DB	0			; current cylinder
-DOUBLE_SIDED:	DB	1			; double-sided flag (init=1, overwritten at runtime)
-SECTOR_SIZE_N:	DB	0			; FDC N parameter (sector size code)
-SECTORS_PER_TRK:	DB	21			; sectors per track (init irrelevant, loaded from table)
+CURRENT_CYL:	DB	0		; current cylinder
+DOUBLE_SIDED:	DB	1		; double-sided flag (init=1, overwritten at runtime)
+SECTOR_SIZE_N:	DB	0		; FDC N parameter (sector size code)
+SECTORS_PER_TRK:	DB	21	; sectors per track (init irrelevant, loaded from table)
 
 ; ===== DMA workspace (0110H-0113H) =====
 ; Set at runtime by DMA_SETUP: DMA_ADDRESS<-SECTOR_ID_TABLE, DMA_BYTE_COUNT<-SECTORS_PER_TRK*4
-DMA_ADDRESS:	DB	254,32			; DMA address lo,hi (set to SECTOR_ID_TABLE at runtime)
-DMA_BYTE_COUNT:	DB	0,0			; DMA byte count (set to SECTORS_PER_TRK*4 at runtime)
+DMA_ADDRESS:	DB	254,32		; DMA address lo,hi (set to SECTOR_ID_TABLE at runtime)
+DMA_BYTE_COUNT:	DB	0,0		; DMA byte count (set to SECTORS_PER_TRK*4 at runtime)
 
 ; ===== Sector ID table buffer (SECTOR_ID_TABLE, 0114H-0193H = 128 bytes) =====
 ; Initial content irrelevant — overwritten at runtime.
@@ -171,14 +171,19 @@ SECTOR_ID_TABLE:
 
 ; 0195  8" SS/SD      FM  N=0(128B) SC=26 GPL=1BH  LTRKN=77
 FMTENT_SSSD	FMTENT {FMT_FM,FMT_N0,26,FMT_GPL_FM,FMT_FILL,0D6H,1,LASTTRK_8IN}
+
 ; 019D  8" DS/DD      MFM N=2(512B) SC=15 GPL=54H  LTRKN=36
 FMTENT_DSDD_8IN	FMTENT {FMT_MFM,FMT_N2,15,FMT_GPL_MFM,FMT_FILL,0F5H,07EH,LASTTRK_5IN}
+
 ; 01A5  5.25" DS/DD   MFM N=2(512B) SC=9  GPL=54H
 FMTENT_MINI	FMTENT {FMT_MFM,FMT_N2,9,FMT_GPL_MFM,FMT_FILL,0B1H,01FH,LASTTRK_8IN}
+
 ; 01AD  8" trk0 s1    MFM N=1(256B) SC=26 GPL=36H
 FMTENT_DSDD_8IN_T0S1	FMTENT {FMT_MFM,FMT_N1,26,FMT_GPL_T0S1,FMT_FILL,036H,1,LASTTRK_5IN}
+
 ; 01B5  5.25" trk0 s0 FM  N=0(128B) SC=16 GPL=1BH
 FMTENT_MINI_T0S0	FMTENT {FMT_FM,FMT_N0,16,FMT_GPL_FM,FMT_FILL,0CDH,090H,LASTTRK_5IN}
+
 ; 01BD  5.25" trk0 s1 MFM N=1(256B) SC=16 GPL=36H (7 bytes)
 FMTENT_MINI_T0S1:
 	DB	FMT_MFM,FMT_N1,16,FMT_GPL_T0S1,FMT_FILL,0CDH,090H
@@ -225,7 +230,7 @@ ASK_FORMAT_TYPE:
 .sel_sssd:
 	XOR	A			; = LD A,0  020E  FORMAT_TYPE=0
 	LD	(FORMAT_TYPE),A		; 020F  8" SS/SD selected
-	LD	(DOUBLE_SIDED),A		; 0212  single sided
+	LD	(DOUBLE_SIDED),A	; 0212  single sided
 	JP	ASK_DRIVE		; 0215
 
 .sel_dsdd_8in:
@@ -301,23 +306,23 @@ DO_FORMAT:
 .format_dispatch:
 	LD	A,(FORMAT_TYPE)		; 02A3  A = format-type
 	CP	FORMAT_DSDD_8IN		; 02A6  8" DS/DD?
-	JP	Z,.fmt_maxi_trk0	; 02A8
+	JP	Z,.fmt_maxi_track0	; 02A8
 	CP	FORMAT_MINI		; 02AB  5.25" mini?
-	JP	Z,.fmt_mini_trk0	; 02AD
+	JP	Z,.fmt_mini_track0	; 02AD
 	LD	A,000H			; 02B0  SS/SD: første dataspor = 0
-	LD	(FIRST_DATA_CYL),A		; 02B2
+	LD	(FIRST_DATA_CYL),A	; 02B2
 	LD	DE,FMTENT_SSSD		; 02B5  tabel-base
-	LD	HL,(FORMAT_TYPE)		; 02B8  HL = offset fra FORMAT_TYPE
+	LD	HL,(FORMAT_TYPE)	; 02B8  HL = offset fra FORMAT_TYPE
 	ADD	HL,DE			; 02BB  HL = format-entry
 	JP	.load_fmt_params	; 02BC
 
 ; Spor 0 for 5.25" DS/DD mini: blandet tæthed.
 ; Side 0: FM 16 sek 128B (FMTENT_MINI_T0S0)
 ; Side 1: MFM 16 sek 256B (FMTENT_MINI_T0S1)
-.fmt_mini_trk0:
+.fmt_mini_track0:
 	LD	A,000H			; 02BF  cylinder 0, side 0
 	LD	(CURRENT_CYL),A		; 02C1
-	LD	(CURRENT_SIDE),A		; 02C4
+	LD	(CURRENT_SIDE),A	; 02C4
 	LD	C,000H			; 02C7  C = spor 0
 	CALL	BIOS_SETTRK		; 02C9
 	CALL	SEEK_TRK		; 02CC
@@ -326,7 +331,7 @@ DO_FORMAT:
 	CALL	FDC_FORMAT_TRK		; 02D5
 	CALL	CHECK_RESULT		; 02D8
 	LD	A,001H			; 02DB  side 1
-	LD	(CURRENT_SIDE),A		; 02DD
+	LD	(CURRENT_SIDE),A	; 02DD
 	LD	C,000H			; 02E0  stadig spor 0
 	CALL	BIOS_SETTRK		; 02E2
 	CALL	SEEK_TRK		; 02E5
@@ -335,15 +340,15 @@ DO_FORMAT:
 	CALL	FDC_FORMAT_TRK		; 02EE
 	CALL	CHECK_RESULT		; 02F1
 	CALL	UPDATE_COUNTER		; 02F4
-	JP	.fmt_data_tracks	; 02F7
+	JP	.fmt_track1_onwards	; 02F7
 
 ; Spor 0 for 8" DS/DD maxi: blandet tæthed (IBM 3740-kompatibel).
 ; Side 0: FM 26 sek 128B (FMTENT_SSSD)
 ; Side 1: MFM 26 sek 256B (FMTENT_DSDD_8IN_T0S1)
-.fmt_maxi_trk0:
+.fmt_maxi_track0:
 	LD	A,000H			; 02FA  cylinder 0, side 0
 	LD	(CURRENT_CYL),A		; 02FC
-	LD	(CURRENT_SIDE),A		; 02FF
+	LD	(CURRENT_SIDE),A	; 02FF
 	LD	C,000H			; 0302  C = spor 0
 	CALL	BIOS_SETTRK		; 0304
 	CALL	SEEK_TRK		; 0307
@@ -351,8 +356,9 @@ DO_FORMAT:
 	CALL	BUILD_SECTAB		; 030D
 	CALL	FDC_FORMAT_TRK		; 0310
 	CALL	CHECK_RESULT		; 0313
+	
 	LD	A,001H			; 0316  side 1
-	LD	(CURRENT_SIDE),A		; 0318
+	LD	(CURRENT_SIDE),A	; 0318
 	LD	C,000H			; 031B  stadig spor 0
 	CALL	BIOS_SETTRK		; 031D
 	CALL	SEEK_TRK		; 0320
@@ -363,19 +369,19 @@ DO_FORMAT:
 	CALL	UPDATE_COUNTER		; 032F
 ; Dataspor (spor 1 og frem). Sæt FIRST_DATA_CYL=1 (første dataspor = cylinder 1
 ; for DS, cylinder 0 for SS). Beregn format-entry fra FORMAT_TYPE-offset.
-.fmt_data_tracks:
+.fmt_track1_onwards:
 	LD	A,001H			; 0332  DS: dataspor starter ved cyl 1
-	LD	(FIRST_DATA_CYL),A		; 0334
+	LD	(FIRST_DATA_CYL),A	; 0334
 	LD	DE,FMTENT_SSSD		; 0337  tabel-base
-	LD	HL,(FORMAT_TYPE)		; 033A  HL = offset
+	LD	HL,(FORMAT_TYPE)	; 033A  HL = offset
 	ADD	HL,DE			; 033D  HL = format-entry
 ; Indlæs format-parametre: CURRENT_CYL fra FIRST_DATA_CYL, LAST_CYLINDER fra entry[-1].
 .load_fmt_params:
-	LD	A,(FIRST_DATA_CYL)		; 033E  første dataspor
+	LD	A,(FIRST_DATA_CYL)	; 033E  første dataspor
 	LD	(CURRENT_CYL),A		; 0341  CURRENT_CYL = startcylinder
 	DEC	HL			; 0344  entry[-1] = LAST_CYLINDER
 	LD	A,(HL)			; 0345
-	LD	(LAST_CYLINDER),A		; 0346
+	LD	(LAST_CYLINDER),A	; 0346
 	INC	HL			; 0349  HL tilbage til entry
 ; Formatér én cylinder (begge sider for DS).
 ; Seek -> byg sektortabel -> FDC FORMAT TRACK -> check resultat -> opdater tæller.
@@ -386,24 +392,24 @@ DO_FORMAT:
 	CALL	BIOS_SETTRK		; 034F
 	CALL	SEEK_TRK		; 0352
 	LD	A,000H			; 0355  formatér side 0 først
-	LD	(CURRENT_SIDE),A		; 0357
+	LD	(CURRENT_SIDE),A	; 0357
 	POP	HL			; 035A  genhent entry ptr
 	CALL	BUILD_SECTAB		; 035B
 	CALL	FDC_FORMAT_TRK		; 035E
 	CALL	CHECK_RESULT		; 0361
 	CALL	UPDATE_COUNTER		; 0364
-	LD	A,(DOUBLE_SIDED)		; 0367  A = DS-flag
+	LD	A,(DOUBLE_SIDED)	; 0367  A = DS-flag
 	CP	000H			; 036A  enkeltsidet?
 	JP	Z,.next_cylinder	; 036C  ja -> spring side 1 over
 	LD	A,001H			; 036F  formatér side 1
-	LD	(CURRENT_SIDE),A		; 0371
+	LD	(CURRENT_SIDE),A	; 0371
 	CALL	SEEK_TRK		; 0374
 	CALL	BUILD_SECTAB		; 0377
 	CALL	FDC_FORMAT_TRK		; 037A
 	CALL	CHECK_RESULT		; 037D
 ; Avancér CURRENT_CYL. Slut når CURRENT_CYL >= LAST_CYLINDER.
 .next_cylinder:
-	LD	A,(LAST_CYLINDER)		; 0380  B = sidste cylinder
+	LD	A,(LAST_CYLINDER)	; 0380  B = sidste cylinder
 	LD	B,A			; 0383
 	LD	A,(CURRENT_CYL)		; 0384  A = aktuel cylinder
 	INC	A			; 0387  A = næste
@@ -422,17 +428,17 @@ DO_FORMAT:
 ; Sætter DMA-adressen til SECTOR_ID_TABLE og programmerer DMA-controlleren.
 BUILD_SECTAB:
 	PUSH	HL			; 039B  gem entry ptr
-	LD	DE,SECTOR_ID_TABLE		; 039C  DMA-destination = SECTOR_ID_TABLE
+	LD	DE,SECTOR_ID_TABLE	; 039C  DMA-destination = SECTOR_ID_TABLE
 	CALL	BIOS_SETDMA		; 039F
 	POP	HL			; 03A2
 	PUSH	HL			; 03A3  gem igen
 	INC	HL			; 03A4  HL -> entry.N
 	LD	A,(HL)			; 03A5  A = N
-	LD	(SECTOR_SIZE_N),A		; 03A6
+	LD	(SECTOR_SIZE_N),A	; 03A6
 	INC	HL			; 03A9  HL -> entry.SC
 	LD	A,(HL)			; 03AA  A = SC
-	LD	(SECTORS_PER_TRK),A		; 03AB
-	LD	HL,SECTOR_ID_TABLE		; 03AE  HL -> sektortabel
+	LD	(SECTORS_PER_TRK),A	; 03AB
+	LD	HL,SECTOR_ID_TABLE	; 03AE  HL -> sektortabel
 	LD	B,000H			; 03B1  B = sektor-tæller
 ; Udfyld sektortabel: én post per sektor (Cylinder, Head, Record, N-size)
 .sector_loop:
@@ -440,23 +446,23 @@ BUILD_SECTAB:
 	LD	A,(CURRENT_CYL)		; 03B4  A = Cylinder
 	LD	(HL),A			; 03B7  gem Cylinder
 	INC	HL			; 03B8
-	LD	A,(CURRENT_SIDE)		; 03B9  A = Head (side)
+	LD	A,(CURRENT_SIDE)	; 03B9  A = Head (side)
 	LD	(HL),A			; 03BC  gem Head
 	INC	HL			; 03BD
 	LD	(HL),B			; 03BE  gem Record
 	INC	HL			; 03BF
-	LD	A,(SECTOR_SIZE_N)		; 03C0  A = N-size (0=128B 1=256B 2=512B)
+	LD	A,(SECTOR_SIZE_N)	; 03C0  A = N-size (0=128B 1=256B 2=512B)
 	LD	(HL),A			; 03C3  gem N-size
 	INC	HL			; 03C4
-	LD	A,(SECTORS_PER_TRK)		; 03C5  A = SC (sektorer per spor)
+	LD	A,(SECTORS_PER_TRK)	; 03C5  A = SC (sektorer per spor)
 	CP	B			; 03C8  alle sektorer udfyldt?
 	JP	NZ,.sector_loop		; 03C9  nej -> næste
 	OR	A			; 03CC  ryd carry inden RLCA
 ; DMA_BYTE_COUNT = SECTORS_PER_TRK * 4 bytes (4 bytes per sektor-ID)
-	LD	A,(SECTORS_PER_TRK)		; 03CD
+	LD	A,(SECTORS_PER_TRK)	; 03CD
 	RLCA				; 03D0  * 2
 	RLCA				; 03D1  * 4
-	LD	(DMA_BYTE_COUNT),A		; 03D2  byte-antal for DMA
+	LD	(DMA_BYTE_COUNT),A	; 03D2  byte-antal for DMA
 	CALL	DMA_SETUP		; 03D5
 	POP	HL			; 03D8
 	RET				; 03D9
@@ -470,17 +476,17 @@ DMA_SETUP:
 	LD	A,049H			; 03DF  mode: ch1 læs fra hukommelse
 	OUT	(DMAMOD),A		; 03E1
 	OUT	(0FCH),A		; 03E3  nulstil flip-flop
-	LD	HL,SECTOR_ID_TABLE		; 03E5  DMA-adresse = SECTOR_ID_TABLE
-	LD	(DMA_ADDRESS),HL		; 03E8
+	LD	HL,SECTOR_ID_TABLE	; 03E5  DMA-adresse = SECTOR_ID_TABLE
+	LD	(DMA_ADDRESS),HL	; 03E8
 	LD	A,(DMA_ADDRESS)		; 03EB  lo-byte
 	OUT	(DMAAD1),A		; 03EE
 	LD	DE,DMA_ADDRESS		; 03F0
 	INC	DE			; 03F3  -> hi-byte
 	LD	A,(DE)			; 03F4
 	OUT	(DMAAD1),A		; 03F5  hi-byte
-	LD	A,(DMA_BYTE_COUNT)		; 03F7  byte-antal lo
+	LD	A,(DMA_BYTE_COUNT)	; 03F7  byte-antal lo
 	OUT	(DMAAD1H),A		; 03FA
-	LD	DE,DMA_BYTE_COUNT		; 03FC
+	LD	DE,DMA_BYTE_COUNT	; 03FC
 	INC	DE			; 03FF  -> hi-byte
 	LD	A,(DE)			; 0400
 	OUT	(DMAAD1H),A		; 0401  byte-antal hi
@@ -502,7 +508,7 @@ FDC_FORMAT_TRK:
 	CALL	FDC_WAIT		; 0413
 ; Beregn HD/US-byte: (side << 2) | drive
 	OR	A			; 0416  (rydder carry)
-	LD	A,(CURRENT_SIDE)		; 0417  A = side
+	LD	A,(CURRENT_SIDE)	; 0417  A = side
 	RLCA				; 041A  << 1
 	RLCA				; 041B  << 2
 	LD	B,A			; 041C  B = side<<2
