@@ -24,7 +24,7 @@ CPMB		EQU	0DA00H		; CP/M base (56K konfiguration)
 BIOS_WBOOT	EQU	CPMB+003H	; warm boot entry
 BIOS_CONOUT	EQU	CPMB+00CH	; console output (C=tegn)
 BIOS_LINSEL	EQU	CPMB+050H	; RC791 line selector (A=port, B=funktion)
-				; implementeret i rcbios-in-c/bios.c:bios_linsel_body()
+				; implementeret i rcbios-in-c/bios.c:bios_linsel()
 
 ; ===== CP/M memory layout =====
 CPM_ARG		EQU	0081H		; kommandolinje-argumenter (efter laengdebyte)
