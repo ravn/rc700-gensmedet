@@ -17,17 +17,18 @@ all: verify12
 
 both: verify12 verify20
 
-rcformat.bin: rcformat.asm
+rcformat12.bin: rcformat.asm
 	$(SJASMPLUS) rcformat.asm
+	mv rcformat.bin rcformat12.bin
 
 rcformat20.bin: rcformat.asm
-	$(SJASMPLUS) --define=VERSION=20 rcformat.asm
+	$(SJASMPLUS) -DVERSION=20 rcformat.asm
 
-verify12: rcformat.bin
-	cmp $(REF12) rcformat.bin && echo "rcformat v1.2: BYTE-EKSAKT OK"
+verify12: rcformat12.bin
+	cmp $(REF12) rcformat12.bin && echo "rcformat v1.2: BYTE-EKSAKT OK"
 
 verify20: rcformat20.bin
 	cmp $(REF20) rcformat20.bin && echo "rcformat v2.0: BYTE-EKSAKT OK"
 
 clean:
-	rm -f rcformat.bin rcformat20.bin rcformat.lst
+	rm -f rcformat12.bin rcformat20.bin rcformat.lst
