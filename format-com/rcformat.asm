@@ -8,7 +8,7 @@
 	DEVICE NOSLOT64K
 
 	IFNDEF VERSION
-VERSION		EQU	12			; default: v1.2
+VERSION		EQU	12		; default: v1.2
 	ENDIF
 
 ; ===== Port equates (from rcbios/src/BIOS.MAC) =====
@@ -173,7 +173,7 @@ FORMAT_MINI		EQU	FMTENT_MINI-FMTENT_SSSD	; indeks 2, offset 16
 
 ; ===== Variables (0103H-010FH) =====
 	IF VERSION EQ 20
-MTYPE:		DB	0			; maskine-type: 0=RC700 1=RC850 2=ITT 3=RC703
+MTYPE:		DB	0		; maskine-type: 0=RC700 1=RC850 2=ITT 3=RC703
 	ENDIF
 TRKHI_BCD:	DB	0		; track counter hundreds BCD
 TRKLO_BCD:	DB	0		; track counter tens+units BCD
@@ -341,12 +341,12 @@ ASK_FORMAT_TYPE:
 
 SEL_DSDD_MINI:
 	IF VERSION EQ 20
-	LD	A,FORMAT_RC703			; v2.0: RC703 HD floppy auto-valg
+	LD	A,FORMAT_RC703		; v2.0: RC703 HD floppy auto-valg
 	LD	(FORMAT_TYPE),A
-	LD	A,(MTYPE)			; RC700 (MTYPE=0) bruger standard mini-format
+	LD	A,(MTYPE)		; RC700 (MTYPE=0) bruger standard mini-format
 	CP	000H
-	JP	NZ,ASK_DRIVE			; RC703/RC850 -> brug FORMAT_RC703
-	LD	A,FORMAT_MINI			; RC700 -> brug standard 5.25" DS/DD
+	JP	NZ,ASK_DRIVE		; RC703/RC850 -> brug FORMAT_RC703
+	LD	A,FORMAT_MINI		; RC700 -> brug standard 5.25" DS/DD
 	LD	(FORMAT_TYPE),A
 	JP	ASK_DRIVE
 
@@ -831,7 +831,7 @@ BIOS_SETDMA:
 	BIOS_CALL_DE BIOS_OFS_SETDMA	; 0529
 	IF VERSION EQ 20
 BIOS_RC703_FN:
-	BIOS_CALL BIOS_OFS_RC703_FN		; RC703-specifik BIOS-fn (RC850: afviger)
+	BIOS_CALL BIOS_OFS_RC703_FN	; RC703-specifik BIOS-fn (RC850: afviger)
 
 	ENDIF
 BDOS_PUTS:
