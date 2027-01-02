@@ -8,7 +8,7 @@
 ;         from SW1711-I8.imd (rel.2.3 maxi system disk)
 ;
 ; Assembled with sjasmplus v1.24.1 USE_LUA=0.
-; Produces rcautoexec.bin, byte-identical to all 1024 bytes of AUTOEXEC.COM.
+; Produces autoexec.bin, byte-identical to all 1024 bytes of AUTOEXEC.COM.
 ;
 ; PURPOSE:
 ;   Patches a user-specified command into the CCP's command buffer on the
@@ -298,4 +298,4 @@ STACK	EQU	$		; 04D4
 
 	DS	0500H-$, 0	; pad to 1024 bytes
 
-	SAVEBIN	"rcautoexec.bin", 0100H, 0400H
+	SAVEBIN	"autoexec.bin", 0100H, 0400H

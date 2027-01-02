@@ -19,7 +19,7 @@
 ; MD5 of original binary: 9ca4e3a6075c02d96e57f31e3a5f2d2a
 ;
 ; Assembled with sjasmplus v1.24.1 USE_LUA=0.
-; Produces rcassign.bin, byte-identical to all 384 bytes of ASSIGN.COM.
+; Produces assign.bin, byte-identical to all 384 bytes of ASSIGN.COM.
 ;
 ; PURPOSE:
 ;   Lets the operator override the floppy disk format (single density /
@@ -288,4 +288,4 @@ STACK		EQU	0263H	; local stack top (~60 bytes of headroom above the work area)
 
 	DS	0280H-$, 0	; pad to 384 bytes
 
-	SAVEBIN	"rcassign.bin", 0100H, 0180H
+	SAVEBIN	"assign.bin", 0100H, 0180H
