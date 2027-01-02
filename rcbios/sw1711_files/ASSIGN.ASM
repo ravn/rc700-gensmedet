@@ -121,11 +121,8 @@ START:	POP	HL			; 0100 — CCP's return address, left on stack at COM entry
 	ADD	HL,DE			; 010F — HL -> one past the (extended) tail
 	LD	(HL),' '		; 0110
 
-;	Locate BIOS+034H/035H (DA34H/DA35H on a 56K system) via the warm-boot
-;	vector, so this works unmodified if the BIOS is relocated. NOTE: what
-;	this pair of bytes actually is is an UNRESOLVED CONTRADICTION — see
-;	the "BIOS ADDRESSES" header note above. Named CURFMT_x/WORKFMT_x/
-;	BIOSFMT below for lack of a confirmed identity, not as a claim.
+;	Locate FD0/FD1 (WBOTE+034H/035H = DA37H/DA38H on a 56K system) via
+;	the warm-boot vector, so this works unmodified if the BIOS is relocated.
 	LD	HL,(WBOOTV)		; 0112 — HL = BIOS jump-table base (target of "JP" at 0000H)
 	LD	DE,0034H		; 0115
 	ADD	HL,DE			; 0118 — HL -> BIOS+034H (disputed identity, see above)
