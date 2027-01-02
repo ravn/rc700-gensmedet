@@ -61,43 +61,26 @@
 ;           0112H-0118H, re-verified byte-for-byte from the raw .COM),
 ;           independent of everything below.
 ;
-;   *** UNRESOLVED CONTRADICTION -- DA34H/DA35H, what this program pokes ***
-;   The BIOS+034H target that FINISH (01AAH-01B5H) writes 2 bytes into is,
-;   per this same repo's own byte-verified rel.2.1/rel.2.2 BIOS diff
-;   (rcbios/ANALYSIS.md, "Non-Standard Extension Area after SECTRAN"),
-;   labelled WR5A/WR5B -- the runtime SIO Write-Register-5 values for
-;   serial channels A and B, NOT a per-drive floppy format table. That
-;   labelling is itself corroborated two more ways in ANALYSIS.md: (a) its
-;   INIT trace shows WR5A being loaded from disk config-block offset
-;   +00EH masked with 060H, and CONFI.COM's own documented G.1.4 parameter
-;   ("Bits/char", SIO-A WR3/WR5) independently names config+00EH as that
-;   same Tx-bits/char field; (b) ANALYSIS.md's neighbouring DA36H=MTYPE
-;   matches AUTOEXEC.ASM's independently-reconstructed DA36H=MTYPE on
-;   this exact disk, tying the whole table's alignment down. The real
-;   per-drive floppy format table, per the same document, instead lives
-;   at BIOS+039H..046H (FD0-FD14, 15 bytes, 020H=mini/0FFH=not present) --
-;   a different location, size, and encoding than anything ASSIGN.COM
-;   touches.
+;   WBOTE+034H = FD0 (drive A format), WBOTE+035H = FD1 (drive B format).
+;   Confirmed from rcbios/src/CPMBOOT.MAC (rel.2.3 maxi source):
 ;
-;   Against that: docs/CPM_USERS_GUIDE_NOTES.md (transcribed from the
-;   official CP/M for RC702 User's Guide, RCSL 42-i2190) independently
-;   confirms ASSIGN's *purpose* in prose ("Assign SD/DD format to 8"
-;   drive") -- matching this disassembly's command grammar (driveletter
-;   ':' '=' "SS"/"DD") -- but its own BIOS extended-jump-table offsets
-;   (WFITR/READS/LINSEL/EXIT/CLOCK/HRDFMT at +033H/+036H/+039H/+03CH/
-;   +03FH/+042H) disagree with ANALYSIS.md's byte-verified offsets for
-;   the very same routines (+04AH/+04DH/+050H/+053H/+056H/+059H), so it
-;   cannot be used to arbitrate this.
+;     WBOTE+30H: ADRMOD  DB 0   ; address mode
+;     WBOTE+31H: WR5A    DB 0   ; SIO WR5 channel A
+;     WBOTE+32H: WR5B    DB 0   ; SIO WR5 channel B
+;     WBOTE+33H: MTYPE   DB 0   ; machine type (0=RC700, 3=RC703)
+;     WBOTE+34H: FD0     DB 255 ; drive A format  <-- ASSIGN writes here
+;     WBOTE+35H: FD1     DB 255 ; drive B format  <-- and here
+;     ...
+;     WBOTE+4AH: JP WFITR / JP READS / JP LINSEL / JP EXIT / JP CLOCK / JP HRDFMT
 ;
-;   Net effect: the offset computation (BIOS+034H) is a verified fact;
-;   what actually lives there is contested between two sources in this
-;   workspace, and this reconstruction cannot resolve it from static
-;   analysis alone. The comments below describing DA34H/DA35H as a
-;   "floppy format selector" reflect only this program's own control
-;   flow (i.e. what it does with the byte it read/wrote), not a
-;   confirmed BIOS-side identity -- treat that label as UNCONFIRMED and
-;   possibly wrong pending a MAME/hardware check or a primary BIOS source
-;   for this exact rel.2.3 build.
+;   The format codes ASSIGN writes (0=SS, 8=DD) are FD-table indexes:
+;   bits 7..3 select the FSPA/FDF entry (0=SS 128B/26S, 8=DD 512B/30S).
+;
+;   Earlier confusion: rcbios/ANALYSIS.md was measured on a rel.2.1 MINI
+;   (5.25") binary, which has a DIFFERENT layout -- in that variant
+;   WBOTE+034H happens to be WR5A, and FD0 lives at WBOTE+039H. Using
+;   that table for the rel.2.3 MAXI (8") BIOS was the source of the
+;   apparent contradiction. The two layouts are not interchangeable.
 
 	DEVICE NOSLOT64K
 	ORG	0100H
@@ -243,10 +226,10 @@ STORE:	LD	HL,WORKFMT_A		; 0198
 FINISH:	IN	A,(SW1PORT)		; 01A3 -- same SW1 test as CONFI.COM's mini/maxi check
 	AND	MINIMAXI		; 01A5
 	JP	NZ,PROMPT		; 01A7 -- maxi (fixed disk) system: leave BIOS bytes untouched
-	LD	HL,(BIOSFMT)		; 01AA -- BIOS+034H (disputed identity, see header note)
+	LD	HL,(BIOSFMT)		; 01AA -- WBOTE+034H = FD0 (drive A format, rel.2.3 maxi)
 	LD	A,(WORKFMT_A)		; 01AD
 	LD	(HL),A			; 01B0
-	INC	HL			; 01B1 -- BIOS+035H (disputed identity, see header note)
+	INC	HL			; 01B1 -- WBOTE+035H = FD1 (drive B format)
 	LD	A,(WORKFMT_B)		; 01B2
 	LD	(HL),A			; 01B5
 PROMPT:	LD	DE,MSGINS		; 01B6
@@ -296,11 +279,11 @@ MSGINS:	DB	'INSERT DISK AND TYPE <RETURN>$'	; 01FB
 ;= as RAM once the program is running)                  =
 ;========================================================
 
-BIOSFMT:	DS	2	; 0219 -- &(BIOS+034H), i.e. DA34H (disputed identity, see header note)
-CURFMT_A:	DS	1	; 021B -- value read from BIOS+034H at startup (disputed identity)
-CURFMT_B:	DS	1	; 021C -- value read from BIOS+035H at startup (disputed identity)
-WORKFMT_A:	DS	1	; 021D -- working value for BIOS+034H (seeded from CURFMT_A)
-WORKFMT_B:	DS	1	; 021E -- working value for BIOS+035H (seeded from CURFMT_B)
+BIOSFMT:	DS	2	; 0219 -- &(WBOTE+034H) = DA37H = &FD0 (rel.2.3 maxi)
+CURFMT_A:	DS	1	; 021B -- FD0: drive A format read from BIOS at startup
+CURFMT_B:	DS	1	; 021C -- FD1: drive B format read from BIOS at startup
+WORKFMT_A:	DS	1	; 021D -- working copy of FD0 (updated by parser)
+WORKFMT_B:	DS	1	; 021E -- working copy of FD1 (updated by parser)
 CMDPTR:		DS	2	; 021F -- GETCH's scan pointer into the command tail
 RETADDR:	DS	2	; 0221 -- CCP return address, saved by START
 
