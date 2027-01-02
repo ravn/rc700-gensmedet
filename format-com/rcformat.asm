@@ -1,9 +1,15 @@
-; FORMAT.COM v1.2  RC700/RC702  82.03.03
+; FORMAT.COM  RC700/RC702 — samlet kildetekst v1.2 og v2.0
+; Build: sjasmplus rcformat.asm              -> v1.2 (default)
+;        sjasmplus --define=VERSION=20 ...  -> v2.0
 ; Reverse-engineered from rcbios/sw1711_files/FORMAT.COM
 ; Assembler: sjasmplus v1.24.1  USE_LUA=0
 ; Column 32 comment alignment, tab width = 8
 
 	DEVICE NOSLOT64K
+
+	IFNDEF VERSION
+VERSION		EQU	12			; default: v1.2
+	ENDIF
 
 ; ===== Port equates (from rcbios/src/BIOS.MAC) =====
 FDC	EQU	004H			; uPD765 main status register (read-only)
@@ -53,7 +59,45 @@ BIOS_OFS_WFITR	EQU	047H		; WFITR   density-switch entry
 ; Source: rcbios/src/BIOS.MAC
 EXCNT1	EQU	0FFE1H			; floppy motor-off timer (decremented by CTC ISR)
 ; STACK_TOP beregnes ved programslut: se PROG_END-label ved SAVEBIN
-MINI_DLY_VAL	EQU	00BB8H		; 3000: extended motor-on time for mini 5.25" drive
+	IF VERSION EQ 20
+MINI_DLY_VAL	EQU	01111H		; 4369: motor-on for RC703 (alle mini-typer)
+	ELSE
+MINI_DLY_VAL	EQU	00BB8H		; 3000: motor-on for RC700 mini drive
+	ENDIF
+
+; ===== Version-afhængige PAD-bytes (assembler-residual, adskiller v1.2/v2.0) =====
+	IF VERSION EQ 20
+BIOS_OFS_RC703_FN EQU	005CH		; ny BIOS-funktion i RC703-BIOS
+FORMAT_RC703	EQU	020H		; format-type identifikator for RC703 HD floppy
+LASTTRK_HD	EQU	050H		; 80 cylindre (RC703 HD floppy)
+PAD_SSSD_1	EQU	00DH
+PAD_SSSD_2	EQU	077H
+PAD_8IN_1	EQU	0C9H
+PAD_8IN_2	EQU	021H
+PAD_MINI_1	EQU	03FH
+PAD_MINI_2	EQU	00DH
+PAD_8INT0_1	EQU	0FFH
+PAD_8INT0_2	EQU	0C0H
+PAD_5T0S0_1	EQU	002H
+PAD_5T0S0_2	EQU	024H
+PAD_5T0S1_1	EQU	002H
+PAD_5T0S1_2	EQU	050H		; = LASTTRK_HD: LASTTRK for FMTENT_RC703
+PAD_RC703_1	EQU	0CDH
+PAD_RC703_2	EQU	0BCH
+	ELSE
+PAD_SSSD_1	EQU	0D6H
+PAD_SSSD_2	EQU	001H
+PAD_8IN_1	EQU	0F5H
+PAD_8IN_2	EQU	07EH
+PAD_MINI_1	EQU	0B1H
+PAD_MINI_2	EQU	01FH
+PAD_8INT0_1	EQU	036H
+PAD_8INT0_2	EQU	001H
+PAD_5T0S0_1	EQU	0CDH
+PAD_5T0S0_2	EQU	090H
+PAD_5T0S1_1	EQU	0CDH
+PAD_5T0S1_2	EQU	090H		; ubrugt padding i v1.2
+	ENDIF
 
 ; ===== Format table structure =====
 ; Entry[-1]=LAST_CYLINDER; entry[7] of type N = LAST_CYLINDER for type N+8.
@@ -118,6 +162,9 @@ LASTTRK_NEXT	DB	0		; dual-use: padding AND LAST_CYLINDER for next entry type
 FORMAT_SSSD		EQU	0	; indeks 0, offset  0
 FORMAT_DSDD_8IN		EQU	FMTENT_DSDD_8IN-FMTENT_SSSD	; indeks 1, offset  8
 FORMAT_MINI		EQU	FMTENT_MINI-FMTENT_SSSD	; indeks 2, offset 16
+	IF VERSION EQ 20
+; FORMAT_RC703 defineres via PAD-blokken ovenfor (forward-reference til FMTENT_RC703)
+	ENDIF
 
 	ORG	0100H
 
@@ -125,6 +172,9 @@ FORMAT_MINI		EQU	FMTENT_MINI-FMTENT_SSSD	; indeks 2, offset 16
 	JP	MAIN			; 0100H
 
 ; ===== Variables (0103H-010FH) =====
+	IF VERSION EQ 20
+MTYPE:		DB	0			; maskine-type: 0=RC700 1=RC850 2=ITT 3=RC703
+	ENDIF
 TRKHI_BCD:	DB	0		; track counter hundreds BCD
 TRKLO_BCD:	DB	0		; track counter tens+units BCD
 	DB	0			; 0105 unused
@@ -137,16 +187,42 @@ LAST_CYLINDER:	DB	0		; last cylinder (loaded from format table at runtime)
 CURRENT_CYL:	DB	0		; current cylinder
 DOUBLE_SIDED:	DB	1		; double-sided flag (init=1, overwritten at runtime)
 SECTOR_SIZE_N:	DB	0		; FDC N parameter (sector size code)
-SECTORS_PER_TRK:	DB	21	; sectors per track (init irrelevant, loaded from table)
+	IF VERSION EQ 20
+SECTORS_PER_TRK:	DB	26	; init irrelevant (overwritten at runtime); v2.0: assembler-fill
+	ELSE
+SECTORS_PER_TRK:	DB	21	; init irrelevant (overwritten at runtime); v1.2: assembler-fill
+	ENDIF
 
 ; ===== DMA workspace (0110H-0113H) =====
 ; Set at runtime by DMA_SETUP: DMA_ADDRESS<-SECTOR_ID_TABLE, DMA_BYTE_COUNT<-SECTORS_PER_TRK*4
-DMA_ADDRESS:	DB	254,32		; DMA address lo,hi (set to SECTOR_ID_TABLE at runtime)
+	IF VERSION EQ 20
+DMA_ADDRESS:	DB	26,26		; init irrelevant; v2.0: assembler-fill (1AH,1AH)
+	ELSE
+DMA_ADDRESS:	DB	254,32		; init irrelevant; v1.2: assembler-fill (FEH,20H)
+	ENDIF
 DMA_BYTE_COUNT:	DB	0,0		; DMA byte count (set to SECTORS_PER_TRK*4 at runtime)
 
 ; ===== Sector ID table buffer (SECTOR_ID_TABLE, 0114H-0193H = 128 bytes) =====
-; Initial content irrelevant — overwritten at runtime.
+; Initial content irrelevant — overwritten at runtime. v1.2: assembler-residual, v2.0: ^Z-fill.
 SECTOR_ID_TABLE:
+	IF VERSION EQ 20
+	DB	26,26,26,26,26,26,26,26
+	DB	26,26,26,26,26,26,26,26
+	DB	26,26,26,26,26,26,26,26
+	DB	26,26,26,26,26,26,26,26
+	DB	26,26,26,26,26,26,26,26
+	DB	26,26,26,26,26,26,26,26
+	DB	26,26,26,26,26,26,26,26
+	DB	26,26,26,26,26,26,26,26
+	DB	26,26,26,26,26,26,26,26
+	DB	26,26,26,26,26,26,26,26
+	DB	33,52,2,190,200,119,95,14
+	DB	14,205,5,0,201,35,126,254
+	DB	32,202,184,12,222,65,201,58
+	DB	52,2,201,126,205,222,14,126
+	DB	35,254,13,194,188,12,62,10
+	DB	205,222,14,201,17,92,0,6
+	ELSE
 	DB	12,62,1,201,58,89,21,254
 	DB	44,202,101,12,1,92,3,205
 	DB	210,4,62,1,201,195,140,10
@@ -163,6 +239,7 @@ SECTOR_ID_TABLE:
 	DB	175,21,42,173,21,235,205,129
 	DB	20,34,173,21,80,89,33,10
 	DB	0,205,127,20,235,34,177,21
+	ENDIF
 
 	DB	77			; 0194H  LAST_CYLINDER for 8" SS/SD: 77 cylinders
 
@@ -170,23 +247,38 @@ SECTOR_ID_TABLE:
 ; FMTENT_MINI_T0S1: 7 bytes only — LTRKN overlaps first byte of MAIN.
 
 ; 0195  8" SS/SD      FM  N=0(128B) SC=26 GPL=1BH  LTRKN=77
-FMTENT_SSSD	FMTENT {FMT_FM,FMT_N0,26,FMT_GPL_FM,FMT_FILL,0D6H,1,LASTTRK_8IN}
+FMTENT_SSSD	FMTENT {FMT_FM,FMT_N0,26,FMT_GPL_FM,FMT_FILL,PAD_SSSD_1,PAD_SSSD_2,LASTTRK_8IN}
 
 ; 019D  8" DS/DD      MFM N=2(512B) SC=15 GPL=54H  LTRKN=36
-FMTENT_DSDD_8IN	FMTENT {FMT_MFM,FMT_N2,15,FMT_GPL_MFM,FMT_FILL,0F5H,07EH,LASTTRK_5IN}
+FMTENT_DSDD_8IN	FMTENT {FMT_MFM,FMT_N2,15,FMT_GPL_MFM,FMT_FILL,PAD_8IN_1,PAD_8IN_2,LASTTRK_5IN}
 
 ; 01A5  5.25" DS/DD   MFM N=2(512B) SC=9  GPL=54H
-FMTENT_MINI	FMTENT {FMT_MFM,FMT_N2,9,FMT_GPL_MFM,FMT_FILL,0B1H,01FH,LASTTRK_8IN}
+FMTENT_MINI	FMTENT {FMT_MFM,FMT_N2,9,FMT_GPL_MFM,FMT_FILL,PAD_MINI_1,PAD_MINI_2,LASTTRK_8IN}
 
 ; 01AD  8" trk0 s1    MFM N=1(256B) SC=26 GPL=36H
-FMTENT_DSDD_8IN_T0S1	FMTENT {FMT_MFM,FMT_N1,26,FMT_GPL_T0S1,FMT_FILL,036H,1,LASTTRK_5IN}
+FMTENT_DSDD_8IN_T0S1	FMTENT {FMT_MFM,FMT_N1,26,FMT_GPL_T0S1,FMT_FILL,PAD_8INT0_1,PAD_8INT0_2,LASTTRK_5IN}
 
-; 01B5  5.25" trk0 s0 FM  N=0(128B) SC=16 GPL=1BH
-FMTENT_MINI_T0S0	FMTENT {FMT_FM,FMT_N0,16,FMT_GPL_FM,FMT_FILL,0CDH,090H,LASTTRK_5IN}
+; v1.2 01B5 / v2.0 01B6  5.25" trk0 s0 FM  N=0(128B) SC=16 GPL=1BH
+; v2.0: 7 bytes (no LTRKN) — FMTENT_MINI_T0S1.CMD (FMT_MFM=40H) overlapper LTRKN-position
+; v1.2: 8 bytes             — LTRKN=LASTTRK_5IN=24H
+	IF VERSION EQ 20
+FMTENT_MINI_T0S0:
+	DB	FMT_FM,FMT_N0,16,FMT_GPL_FM,FMT_FILL,PAD_5T0S0_1,PAD_5T0S0_2
+	ELSE
+FMTENT_MINI_T0S0	FMTENT {FMT_FM,FMT_N0,16,FMT_GPL_FM,FMT_FILL,PAD_5T0S0_1,PAD_5T0S0_2,LASTTRK_5IN}
+	ENDIF
 
-; 01BD  5.25" trk0 s1 MFM N=1(256B) SC=16 GPL=36H (7 bytes)
+; v1.2 01BD / v2.0 01BD  5.25" trk0 s1 MFM N=1(256B) SC=16 GPL=36H (7 bytes)
 FMTENT_MINI_T0S1:
-	DB	FMT_MFM,FMT_N1,16,FMT_GPL_T0S1,FMT_FILL,0CDH,090H
+	DB	FMT_MFM,FMT_N1,16,FMT_GPL_T0S1,FMT_FILL,PAD_5T0S1_1,PAD_5T0S1_2
+						; v2.0: PAD_5T0S1_2=50H = LASTTRK_HD for FMTENT_RC703
+
+	IF VERSION EQ 20
+; 01C4  RC703 HD floppy  MFM N=2(512B) SC=10 GPL=0CH  (7 bytes, LTRKN overlapper MAIN)
+; CMD=FMT_MFM overlapper FMTENT_MINI_T0S1 LTRKN-position; LASTTRK=PAD_5T0S1_2=50H=80
+FMTENT_RC703:
+	DB	FMT_MFM,FMT_N2,10,00CH,FMT_FILL,PAD_RC703_1,PAD_RC703_2
+	ENDIF
 
 ; ===== CODE (01C4H) =====
 
@@ -204,10 +296,19 @@ MAIN:
 	LD	DE,BIOS_OFS_MTYPE	; 01D4
 	ADD	HL,DE			; 01D7
 	LD	A,(HL)			; 01D8  A = MTYPE
-	LD	DE,S_BANNER_RC700	; 01D9  "RC700 $"
-	AND	A			; 01DC  MTYPE == 0?
-	JP	Z,.print_banner		; 01DD  ja -> RC700
-	LD	DE,S_BANNER_RC855	; 01E0  "RC855 $"
+	IF VERSION EQ 20
+	LD	(MTYPE),A		; gem MTYPE for brug i SEL_DSDD_MINI og format-dispatch
+	ENDIF
+	LD	DE,S_BANNER_RC700	; "RC700 $"
+	AND	A			; MTYPE == 0?
+	JP	Z,.print_banner		; ja -> RC700
+	IF VERSION EQ 20
+	LD	DE,S_BANNER_RC703	; "RC703 $"
+	CP	003H			; MTYPE == 3 (RC703)?
+	JP	Z,.print_banner		; ja -> RC703
+
+	ENDIF
+	LD	DE,S_BANNER_RC855	; "RC855 $"
 .print_banner:
 	CALL	BDOS_PUTS		; 01E3
 	LD	DE,S_FORMAT_HDR		; 01E6  "FORMAT UTILITY VERSION 1.2   82.03.03$"
@@ -239,9 +340,22 @@ ASK_FORMAT_TYPE:
 	JP	ASK_DRIVE		; 021D
 
 SEL_DSDD_MINI:
+	IF VERSION EQ 20
+	LD	A,FORMAT_RC703			; v2.0: RC703 HD floppy auto-valg
+	LD	(FORMAT_TYPE),A
+	LD	A,(MTYPE)			; RC700 (MTYPE=0) bruger standard mini-format
+	CP	000H
+	JP	NZ,ASK_DRIVE			; RC703/RC850 -> brug FORMAT_RC703
+	LD	A,FORMAT_MINI			; RC700 -> brug standard 5.25" DS/DD
+	LD	(FORMAT_TYPE),A
+	JP	ASK_DRIVE
+
+	ELSE
 	LD	A,FORMAT_MINI		; 0220  5.25" DS/DD mini (DIP auto-select)
 	LD	(FORMAT_TYPE),A		; 0222  gem valg
 	JP	ASK_DRIVE		; 0225
+	ENDIF
+
 
 ASK_DRIVE:
 	LD	DE,S_SEL_DRIVE		; 0228  "SELECT DRIVE  (A/B) ?  $"
@@ -249,8 +363,12 @@ ASK_DRIVE:
 	CALL	BDOS_GETC		; 022E
 	CP	CTRL_C			; 0231  ^C
 	JP	Z,0			; 0233  abort -> warm boot
+	IF VERSION EQ 20
+	AND	05FH			; uppercase (v2.0)
+	ELSE
 	AND	0DFH			; 0236  uppercase
-	LD	(DRIVE_CH),A		; 0238  store for drive prompt string
+	ENDIF
+	LD	(DRIVE_CH),A		; store for drive prompt string
 	LD	C,000H			; 023B  C = drive number = 0
 	CP	'A'			; 023D  "A" = drive A
 	JP	Z,.store_drive		; 023F  -> C=0, drive A
@@ -276,8 +394,12 @@ ASK_YN:
 	CALL	BDOS_GETC		; 0268
 	CP	CTRL_C			; 026B  ^C
 	JP	Z,0			; 026D  abort
+	IF VERSION EQ 20
+	AND	05FH			; uppercase (v2.0)
+	ELSE
 	AND	0DFH			; 0270  uppercase
-	CP	'N'			; 0272  "N" = no
+	ENDIF
+	CP	'N'			; "N" = no
 	JP	Z,TERMINATE		; 0274  -> insert CP/M disk + exit
 	CP	'Y'			; 0277  "Y" = yes
 	JP	Z,DO_FORMAT		; 0279  -> begin format
@@ -297,9 +419,22 @@ DO_FORMAT:
 	CALL	BIOS_HOME		; 0293
 	IN	A,(SW1)			; 0296  read DIP switch
 	AND	080H			; 0298  bit7: 1=5.25" mini drive, 0=8" maxi drive
-	JP	Z,.format_dispatch	; 029A  8" drive -> no extra delay
-	LD	HL,MINI_DLY_VAL		; 029D  5.25": extend motor-on timer
-	LD	(EXCNT1),HL		; 02A0  EXCNT1 <- 3000 ticks
+	JP	Z,.format_dispatch	; 8" drive -> no extra delay
+	IF VERSION EQ 20
+	LD	A,(MTYPE)		; RC700/RC703 = forlænget motor-tid
+	CP	000H			; RC700?
+	JP	Z,.set_mini_delay
+	CP	003H			; RC703?
+	JP	Z,.set_mini_delay
+	LD	A,001H			; RC850/ITT: kald maskinspecifik BIOS-fn
+	CALL	BIOS_RC703_FN
+	LD	A,001H
+	OUT	(SW1),A
+	JP	P,.format_dispatch
+.set_mini_delay:
+	ENDIF
+	LD	HL,MINI_DLY_VAL		; 5.25": extend motor-on timer
+	LD	(EXCNT1),HL		; EXCNT1 <- delay ticks
 ; Vælg formateringssti baseret på FORMAT_TYPE.
 ; SS/SD: ingen spor-0-specialbehandling, gå direkte til datalæsning.
 ; DS/DD: formatér spor 0 separat (blandet tæthed) før dataspor.
@@ -307,9 +442,14 @@ DO_FORMAT:
 	LD	A,(FORMAT_TYPE)		; 02A3  A = format-type
 	CP	FORMAT_DSDD_8IN		; 02A6  8" DS/DD?
 	JP	Z,.fmt_maxi_track0	; 02A8
-	CP	FORMAT_MINI		; 02AB  5.25" mini?
-	JP	Z,.fmt_mini_track0	; 02AD
-	LD	A,000H			; 02B0  SS/SD: første dataspor = 0
+	CP	FORMAT_MINI		; 5.25" mini?
+	JP	Z,.fmt_mini_track0
+	IF VERSION EQ 20
+	CP	FORMAT_RC703		; RC703 HD floppy?
+	JP	Z,.fmt_rc703
+
+	ENDIF
+	LD	A,000H			; SS/SD: første dataspor = 0
 	LD	(FIRST_DATA_CYL),A	; 02B2
 	LD	DE,FMTENT_SSSD		; 02B5  tabel-base
 	LD	HL,(FORMAT_TYPE)	; 02B8  HL = offset fra FORMAT_TYPE
@@ -342,6 +482,15 @@ DO_FORMAT:
 	CALL	UPDATE_COUNTER		; 02F4
 	JP	.fmt_track1_onwards	; 02F7
 
+	IF VERSION EQ 20
+; RC703 HD floppy: ingen blandet spor-0 tæthed — formatér direkte fra cylinder 0.
+.fmt_rc703:
+	LD	A,000H			; første dataspor = cylinder 0
+	LD	(FIRST_DATA_CYL),A
+	LD	HL,FMTENT_RC703
+	JP	.load_fmt_params
+
+	ENDIF
 ; Spor 0 for 8" DS/DD maxi: blandet tæthed (IBM 3740-kompatibel).
 ; Side 0: FM 26 sek 128B (FMTENT_SSSD)
 ; Side 1: MFM 26 sek 256B (FMTENT_DSDD_8IN_T0S1)
@@ -600,21 +749,29 @@ UPDATE_COUNTER:
 	RET				; 04A7
 
 ; Seek til CURRENT_CYL med BIOS-verificering.
-; Hvis seek-status ikke matcher forventet, recalibrer og søg igen.
+; v2.0: udvidet retry-logik — ekstra recal hvis ST0 bit4 (AT) sat.
 SEEK_TRK:
-	CALL	FDC_SEEK		; 04A8
-	CALL	BIOS_WFITR		; 04AB  B = ST0
+	CALL	FDC_SEEK
+	CALL	BIOS_WFITR		; B = ST0
 ; Tjek at BIOS bekræfter seek: forventet ST0 = drive | 020H
-	LD	A,(DRIVE_NUM)		; 04AE
-	ADD	A,020H			; 04B1  forventet ST0: seek_end | drive
-	CP	B			; 04B3  matcher?
-	RET	Z			; 04B4  ja -> OK
-	CALL	FDC_RECAL		; 04B5  nej -> recalibrer
-	CALL	BIOS_WFITR		; 04B8
-	CALL	FDC_SEEK		; 04BB  og prøv seek igen
-	CALL	BIOS_WFITR		; 04BE
-	RET				; 04C1
-
+	LD	A,(DRIVE_NUM)
+	ADD	A,020H			; forventet ST0: seek_end | drive
+	CP	B			; matcher?
+	RET	Z			; ja -> OK
+	CALL	FDC_RECAL		; nej -> recalibrer
+	CALL	BIOS_WFITR
+	IF VERSION EQ 20
+; v2.0: tjek ST0 bit4 (AT=Abnormal Terminate) — sæt = ekstra recalibrer
+	LD	A,B			; ST0 fra BIOS_WFITR
+	AND	010H			; bit4: AT?
+	JP	Z,.seek_retry		; nej -> prøv seek direkte
+	CALL	FDC_RECAL		; ja -> ekstra recalibrer
+	CALL	BIOS_WFITR
+.seek_retry:
+	ENDIF
+	CALL	FDC_SEEK		; prøv seek igen
+	CALL	BIOS_WFITR
+	RET
 ERR_WRITE:
 	LD	DE,S_FMT_NOT_POSS	; 04C2  "FORMATTING NOT POSSIBLE$"
 	CALL	BDOS_PUTS		; 04C5
@@ -672,6 +829,11 @@ BIOS_SELDSK:
 	BIOS_CALL BIOS_OFS_SELDSK	; 0521
 BIOS_SETDMA:
 	BIOS_CALL_DE BIOS_OFS_SETDMA	; 0529
+	IF VERSION EQ 20
+BIOS_RC703_FN:
+	BIOS_CALL BIOS_OFS_RC703_FN		; RC703-specifik BIOS-fn (RC850: afviger)
+
+	ENDIF
 BDOS_PUTS:
 	LD	C,009H			; 0533  BDOS fn9 = print $-terminated
 	CALL	BDOS			; 0535
@@ -690,8 +852,12 @@ ASK_CONTINUE:
 	LD	DE,S_TYPE_C		; 0545  "      C  TO CONTINUE   $"
 	CALL	BDOS_PUTS		; 0548
 	CALL	BDOS_GETC		; 054B
-	AND	0DFH			; 054E  uppercase
-	CP	'C'			; 0550  "C" = Continue
+	IF VERSION EQ 20
+	AND	05FH			; uppercase (v2.0)
+	ELSE
+	AND	0DFH			; uppercase
+	ENDIF
+	CP	'C'			; "C" = Continue
 	JP	Z,WAIT_RETURN_KEY	; 0552  -> format another disk
 	CP	'T'			; 0555  "T" = Terminate
 	JP	NZ,ASK_CONTINUE		; 0557  invalid -> retry
@@ -707,10 +873,18 @@ TERMINATE:
 
 S_BANNER_RC700:
 	DB	"RC700 $"
+	IF VERSION EQ 20
+S_BANNER_RC703:
+	DB	"RC703 $"
+	ENDIF
 S_BANNER_RC855:
 	DB	"RC855 $"
 S_FORMAT_HDR:
+	IF VERSION EQ 20
+	DB	"FORMAT UTILITY VERSION 2.0   83.02.18$"
+	ELSE
 	DB	"FORMAT UTILITY VERSION 1.2   82.03.03$"
+	ENDIF
 S_FMT_NOT_POSS:
 	DB	13,10,10,"FORMATTING NOT POSSIBLE$"
 S_INSERT:
@@ -737,6 +911,14 @@ DRIVE_CH:
 S_TRKCOUNT:
 	DB	13,10,"NUMBER OF FORMATTED TRACKS 000$",0,0,0,0,0,0,0,0,0,0,0,0
 
-PROG_END:				; = 0700H (ORG 0100H + 0600H binary)
-STACK_TOP	EQU	PROG_END+013H	; 19 bytes over programslut = 0713H
+PROG_END:				; v2.0: 0763H  v1.2: 0700H
+STACK_TOP	EQU	PROG_END+013H	; v2.0: 0776H  v1.2: 0713H
+	IF VERSION EQ 20
+; 29 ekstra null-bytes efter PROG_END i v2.0 (samles med SAVEBIN via $-0100H)
+	DB	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	ENDIF
+	IF VERSION EQ 20
+	SAVEBIN "rcformat20.bin",0100H,$-0100H
+	ELSE
 	SAVEBIN "rcformat.bin",0100H,PROG_END-0100H
+	ENDIF
