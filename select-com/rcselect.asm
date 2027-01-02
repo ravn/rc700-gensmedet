@@ -38,6 +38,10 @@ FN_RELEASE	EQU	000H		; R = release linje
 FN_LINE_A	EQU	001H		; A = vaelg linje A
 FN_LINE_B	EQU	002H		; B = vaelg linje B
 
+; ===== ASCII kontroltegn =====
+LF		EQU	00AH		; line feed
+CR		EQU	00DH		; carriage return
+
 ; ===== BIOS_LINSEL returvaerdi =====
 LINSEL_READY	EQU	0FFH		; linje klar
 
@@ -142,16 +146,16 @@ PARAM_ERROR:
 
 ; ===== Beskeder =====
 LINE_BUSY_MSG:
-	DB	00AH, 00DH, "LINE BUSY OR DEVICE OFFLINE", 00AH, 00DH, 0
+	DB	LF, CR,"LINE BUSY OR DEVICE OFFLINE", LF, CR, 0
 
 PARAM_ERROR_MSG:
-	DB	00AH, 00DH, "PARAMETER ERROR", 00AH, 00DH, 0
+	DB	LF, CR,"PARAMETER ERROR", LF, CR, 0
 
 LINE_READY_MSG:
-	DB	00AH, 00DH, "LINE READY", 00AH, 00DH, 0
+	DB	LF, CR,"LINE READY", LF, CR, 0
 
 LINE_RELEASED_MSG:
-	DB	00AH, 00DH, "LINE RELEASED", 00AH, 00DH, 0
+	DB	LF, CR,"LINE RELEASED", LF, CR, 0
 
 	DS	020H, 0			; padding til 256 bytes
 

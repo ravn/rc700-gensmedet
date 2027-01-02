@@ -57,6 +57,8 @@ DMAAD1	EQU	0F2H			; DMA ch1 address lo (Am9517A)
 DMAAD1H	EQU	0F3H			; DMA ch1 address hi (Am9517A)
 BDOS	EQU	0005H			; BDOS entry point
 CTRL_C	EQU	003H			; ^C abort character
+LF	EQU	00AH			; line feed
+CR	EQU	00DH			; carriage return
 
 ; ===== uPD765 main status register bits =====
 ; Source: rcbios/src/FLOPPY.MAC FLO2/FLO3
@@ -417,7 +419,7 @@ WAIT_RETURN_KEY:
 	CALL	BDOS_GETC		; 0255
 	CP	CTRL_C			; 0258  ^C
 	JP	Z,0			; 025A  abort
-	CP	00DH			; 025D  Enter/Return?
+	CP	CR			; 025D  Enter/Return?
 	JP	NZ,WAIT_RETURN_KEY	; 025F  no -> wait
 ASK_YN:
 	LD	DE,S_FMT_DRIVE		; 0262  "FORMAT DISKETTE IN DRIVE X (Y/N) ? $"
