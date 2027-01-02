@@ -1972,8 +1972,6 @@ end
 
 # RC700/RC702 5.25" DD floppy (MINI DPB16 from DISKTAB.MAC, REL20)
 # Track 0: mixed-density boot (FM+MFM), Track 1: CCP/BDOS, Track 2+: data
-# Note: RC702 FORMAT.COM stamps serial number in unused directory entries
-# (not 0xE5-filled), which causes fsck warnings on original system disks.
 diskdef rc702-5dd
   seclen 512
   tracks 72
