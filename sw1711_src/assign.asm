@@ -1,0 +1,291 @@
+; ============================================================================
+; THIS IS A DISASSEMBLED RECONSTRUCTION, NOT THE ORIGINAL SOURCE.
+;
+; No original assembly source for ASSIGN.COM has been found. Every label,
+; comment, and piece of structural interpretation below (routine names,
+; the drive/format-code encoding, the BIOS vendor-table cross-references)
+; was derived by disassembling the binary and reasoning about its control
+; flow and I/O ports -- it is a reconstruction, not a recovered original.
+; Where that interpretation is inferred rather than independently
+; confirmed, it is flagged as such in the comments (see BIOS ADDRESSES
+; below in particular).
+; ============================================================================
+;
+; ASSIGN.COM -- RC700 Floppy Format Assignment Utility
+; Reconstructed by disassembly, 2026-07-29
+;
+; Source: rcbios/sw1711_files/ASSIGN.COM (384 bytes, loads at 0100H)
+;         from SW1711-I8.imd (rel.2.3 maxi system disk)
+; MD5 of original binary: 9ca4e3a6075c02d96e57f31e3a5f2d2a
+;
+; Assembled with sjasmplus v1.24.1 USE_LUA=0.
+; Produces assign.bin, byte-identical to all 384 bytes of ASSIGN.COM.
+;
+; PURPOSE:
+;   Lets the operator override the floppy disk format (single density /
+;   double density) that the BIOS uses for drive A and/or drive B, without
+;   re-running CONFI or rebooting. Command line syntax (repeatable):
+;
+;       ASSIGN d:=SS      (or)      ASSIGN d:=DD
+;
+;   where d is A or B. Several assignments may be given on one line,
+;   e.g. "ASSIGN A:=DD B:=SS". Any drive not mentioned keeps its current
+;   BIOS setting (the program preloads its working table from the live
+;   BIOS values before parsing, see GOTFMT below).
+;
+; MECHANISM:
+;   The command tail at 0080H is scanned character-by-character (GETCH).
+;   Recognized "d:=SS"/"d:=DD" assignments are written into a 2-byte
+;   working table (WORKFMT_A/WORKFMT_B); anything else resyncs the parser
+;   (silently -- there is no error message for malformed input). When the
+;   tail is exhausted, GETCH itself dispatches to FINISH, which pokes the
+;   working table back into the BIOS's per-drive format bytes, prints an
+;   "insert disk" prompt, waits for <RETURN>, issues a BDOS disk reset, and
+;   returns to the CCP.
+;
+;   The poke is skipped on "maxi" (hard-disk-equipped) systems: FINISH
+;   reads SW1 (port 14H) bit 7 first, matching the mini/maxi test in
+;   CONFI.COM's track-0 config read/write routine (see CONFI_ANALYSIS.md,
+;   "sub_03F6h"), and only writes when that bit is clear.
+;
+; BIOS ADDRESSES (56K system, DA00H jump table -- confirmed for this disk
+; by AUTOEXEC.ASM and CONFI_ANALYSIS.md, both reconstructed from the same
+; SW1711-I8.imd):
+;   DA00H = start of the standard 17-entry CP/M 2.2 jump table (BOOT,
+;           WBOOT, CONST, CONIN, CONOUT, LIST, PUNCH, READER, HOME,
+;           SELDSK, SETTRK, SETSEC, SETDMA, READ, WRITE, LISTST, SECTRAN);
+;           this program obtains DA00H at runtime from the target address
+;           of "JP DA00H" at location 0000H, so it works unmodified across
+;           BIOS memory-size variants. This part is a plain fact of the
+;           disassembly (LD HL,(0001H) / LD DE,0034H / ADD HL,DE at
+;           0112H-0118H, re-verified byte-for-byte from the raw .COM),
+;           independent of everything below.
+;
+;   WBOTE+034H = FD0 (drive A format), WBOTE+035H = FD1 (drive B format).
+;   Confirmed from rcbios/src/CPMBOOT.MAC (rel.2.3 maxi source):
+;
+;     WBOTE+30H: ADRMOD  DB 0   ; address mode
+;     WBOTE+31H: WR5A    DB 0   ; SIO WR5 channel A
+;     WBOTE+32H: WR5B    DB 0   ; SIO WR5 channel B
+;     WBOTE+33H: MTYPE   DB 0   ; machine type (0=RC700, 3=RC703)
+;     WBOTE+34H: FD0     DB 255 ; drive A format  <-- ASSIGN writes here
+;     WBOTE+35H: FD1     DB 255 ; drive B format  <-- and here
+;     ...
+;     WBOTE+4AH: JP WFITR / JP READS / JP LINSEL / JP EXIT / JP CLOCK / JP HRDFMT
+;
+;   The format codes ASSIGN writes (0=SS, 8=DD) are FD-table indexes:
+;   bits 7..3 select the FSPA/FDF entry (0=SS 128B/26S, 8=DD 512B/30S).
+;
+;   Earlier confusion: rcbios/ANALYSIS.md was measured on a rel.2.1 MINI
+;   (5.25") binary, which has a DIFFERENT layout -- in that variant
+;   WBOTE+034H happens to be WR5A, and FD0 lives at WBOTE+039H. Using
+;   that table for the rel.2.3 MAXI (8") BIOS was the source of the
+;   apparent contradiction. The two layouts are not interchangeable.
+
+	DEVICE NOSLOT64K
+	ORG	0100H
+
+; ===== CP/M system =====
+BDOS		EQU	0005H		; CP/M BDOS entry point
+WBOOTV		EQU	0001H		; holds target address of "JP 0000H" (= BIOS jump-table base)
+CMDTAIL		EQU	0080H		; default DMA/command-tail buffer (length-prefixed)
+
+; ===== BDOS function codes =====
+PRINTF		EQU	9		; print $-terminated string
+CONINF		EQU	1		; console input
+OPENF		EQU	15		; open file
+CLOSEF		EQU	16		; close file
+DELETEF		EQU	19		; delete file
+READF		EQU	20		; read sequential
+WRITEF		EQU	21		; write sequential
+MAKEF		EQU	22		; make file
+DSKRSTF		EQU	13		; reset disk system
+SETDMAF		EQU	26		; set DMA address
+
+; ===== Hardware =====
+SW1PORT		EQU	014H		; system configuration DIP switch input port
+MINIMAXI	EQU	080H		; SW1 bit 7: 0 = mini (floppy-only), 1 = maxi (has fixed disk)
+
+; ===== ASCII =====
+LF		EQU	00AH		; line feed
+CR		EQU	00DH		; carriage return
+
+;========================================================
+;= ENTRY POINT                                          =
+;========================================================
+
+START:	POP	HL			; 0100 -- CCP's return address, left on stack at COM entry
+	LD	(RETADDR),HL		; 0101   save it: this is how ASSIGN gets back to the CCP
+	LD	SP,STACK		; 0104   switch to a small local stack
+
+;	Append a trailing space to the command tail so GETCH's terminator
+;	scan (below) always finds a delimiter after the last token, even
+;	when the operator's line has no trailing space of its own.
+	LD	HL,CMDTAIL		; 0107
+	INC	(HL)			; 010A -- bump the length byte twice: once to make
+	LD	E,(HL)			; 010B   room for the appended space, once because GETCH's
+	INC	(HL)			; 010C   own countdown (below) is pre-decremented
+	LD	D,0			; 010D
+	ADD	HL,DE			; 010F -- HL -> one past the (extended) tail
+	LD	(HL),' '		; 0110
+
+;	Locate FD0/FD1 (WBOTE+034H/035H = DA37H/DA38H on a 56K system) via
+;	the warm-boot vector, so this works unmodified if the BIOS is relocated.
+	LD	HL,(WBOOTV)		; 0112 -- HL = BIOS jump-table base (target of "JP" at 0000H)
+	LD	DE,0034H		; 0115
+	ADD	HL,DE			; 0118 -- HL -> BIOS+034H (disputed identity, see above)
+	LD	(BIOSFMT),HL		; 0119 -- remember it, for the poke-back in FINISH
+
+;	Preload the working table with the BIOS's *current* settings, so a
+;	drive not mentioned on the command line is left unchanged.
+	LD	A,(HL)			; 011C
+	LD	(CURFMT_A),A		; 011D
+	INC	HL			; 0120 -- -> BIOS+035H (disputed identity, see above)
+	LD	A,(HL)			; 0121
+	LD	(CURFMT_B),A		; 0122
+	LD	HL,(CURFMT_A)		; 0125 -- 16-bit copy: (CURFMT_A,CURFMT_B) -> (WORKFMT_A,WORKFMT_B)
+	LD	(WORKFMT_A),HL		; 0128
+
+	LD	HL,CMDTAIL		; 012B
+	INC	HL			; 012E -- -> first character of the command tail (skip length byte)
+	LD	(CMDPTR),HL		; 012F
+	JP	PARSE			; 0132
+
+;========================================================
+;= GETCH -- fetch next command-tail character           =
+;=   On exhaustion, falls straight into FINISH instead  =
+;=   of returning (this routine never returns once the  =
+;=   tail's extended length counter reaches zero).      =
+;========================================================
+
+GETCH:	LD	HL,CMDTAIL		; 0135
+	DEC	(HL)			; 0138 -- countdown set up at 010A-010D above
+	JP	Z,FINISH		; 0139 -- exhausted: go apply the changes and exit
+	LD	HL,(CMDPTR)		; 013C
+	LD	A,(HL)			; 013F
+	INC	HL			; 0140
+	LD	(CMDPTR),HL		; 0141
+	RET				; 0144
+
+;========================================================
+;= PARSE -- recognize "d:=SS" / "d:=DD" tokens          =
+;=   B = drive index (0=A, 1=B) accumulated while        =
+;=   matching; C = format code accumulated (0=SS, 8=DD). =
+;=   Any mismatch resyncs to PARSE and tries again from  =
+;=   the next character -- malformed input is silently   =
+;=   skipped, there is no error message.                 =
+;========================================================
+
+PARSE:	LD	BC,0000H		; 0145
+	CALL	GETCH			; 0148 -- expect drive letter
+	CP	'A'			; 014B
+	JP	Z,GOTDRV		; 014D -- 'A' -> drive index stays 0
+	CP	'B'			; 0150
+	JP	NZ,PARSE		; 0152 -- neither A nor B: resync
+	INC	B			; 0155 -- 'B' -> drive index 1
+GOTDRV:	CALL	GETCH			; 0156 -- expect ':'
+	CP	':'			; 0159
+	JP	NZ,PARSE		; 015B
+	CALL	GETCH			; 015E -- expect '='
+	CP	'='			; 0161
+	JP	NZ,PARSE		; 0163
+	CALL	GETCH			; 0166 -- expect 'S' or 'D'
+	CP	'S'			; 0169
+	JP	Z,GOTS			; 016B
+	CP	'D'			; 016E
+	JP	NZ,PARSE		; 0170
+	CALL	GETCH			; 0173 -- expect second 'D'
+	CP	'D'			; 0176
+	JP	NZ,PARSE		; 0178
+	CALL	GETCH			; 017B -- expect trailing space
+	CP	' '			; 017E
+	JP	NZ,PARSE		; 0180
+	LD	C,08H			; 0183 -- format code: DD
+	JP	STORE			; 0185
+GOTS:	CALL	GETCH			; 0188 -- expect second 'S'
+	CP	'S'			; 018B
+	JP	NZ,PARSE		; 018D
+	CALL	GETCH			; 0190 -- expect trailing space
+	CP	' '			; 0193
+	JP	NZ,PARSE		; 0195
+					; format code stays 0 (SS) -- C untouched since PARSE's LD BC,0000H
+STORE:	LD	HL,WORKFMT_A		; 0198
+	LD	D,0			; 019B
+	LD	E,B			; 019D
+	ADD	HL,DE			; 019E -- HL -> WORKFMT_A or WORKFMT_B, selected by drive index
+	LD	(HL),C			; 019F -- record the format code for that drive
+	JP	PARSE			; 01A0 -- loop: the command line may assign both drives
+
+;========================================================
+;= FINISH -- command tail exhausted: apply and exit     =
+;========================================================
+
+FINISH:	IN	A,(SW1PORT)		; 01A3 -- same SW1 test as CONFI.COM's mini/maxi check
+	AND	MINIMAXI		; 01A5
+	JP	NZ,PROMPT		; 01A7 -- maxi (fixed disk) system: leave BIOS bytes untouched
+	LD	HL,(BIOSFMT)		; 01AA -- WBOTE+034H = FD0 (drive A format, rel.2.3 maxi)
+	LD	A,(WORKFMT_A)		; 01AD
+	LD	(HL),A			; 01B0
+	INC	HL			; 01B1 -- WBOTE+035H = FD1 (drive B format)
+	LD	A,(WORKFMT_B)		; 01B2
+	LD	(HL),A			; 01B5
+PROMPT:	LD	DE,MSGINS		; 01B6
+	CALL	PRINT			; 01B9
+	CALL	CONIN			; 01BC -- wait for operator to swap disk and press <RETURN>
+	CALL	DSKRST			; 01BF -- BDOS: reset disk system, so CP/M re-reads the DPB
+	LD	HL,(RETADDR)		; 01C2
+	JP	(HL)			; 01C5 -- back to the CCP
+
+;========================================================
+;= BDOS call stubs                                      =
+;=   Only PRINT/CONIN/DSKRST are used above; the file   =
+;=   stubs (OPEN..SETDMA) are present in the binary but =
+;=   dead code in this build -- no code path calls them. =
+;========================================================
+
+CONIN:	LD	C,CONINF		; 01C6
+	JP	BDOS			; 01C8
+DSKRST:	LD	C,DSKRSTF		; 01CB
+	LD	DE,0003H		; 01CD -- loaded but unused: BDOS function 13 ignores DE
+	JP	BDOS			; 01D0
+OPEN:	LD	C,OPENF			; 01D3
+	JP	BDOS			; 01D5
+CLOSE:	LD	C,CLOSEF		; 01D8
+	JP	BDOS			; 01DA
+DELETE:	LD	C,DELETEF		; 01DD
+	JP	BDOS			; 01DF
+READ:	LD	C,READF			; 01E2
+	JP	BDOS			; 01E4
+WRITE:	LD	C,WRITEF		; 01E7
+	JP	BDOS			; 01E9
+MAKE:	LD	C,MAKEF			; 01EC
+	JP	BDOS			; 01EE
+SETDMA:	LD	C,SETDMAF		; 01F1
+	JP	BDOS			; 01F3
+PRINT:	LD	C,PRINTF		; 01F6
+	JP	BDOS			; 01F8
+
+;========================================================
+;= STRING DATA ($-terminated for BDOS function 9)       =
+;========================================================
+
+MSGINS:	DB	'INSERT DISK AND TYPE <RETURN>$'	; 01FB
+
+;========================================================
+;= WORK AREA (zero-filled in the .COM image; used only  =
+;= as RAM once the program is running)                  =
+;========================================================
+
+BIOSFMT:	DS	2	; 0219 -- &(WBOTE+034H) = DA37H = &FD0 (rel.2.3 maxi)
+CURFMT_A:	DS	1	; 021B -- FD0: drive A format read from BIOS at startup
+CURFMT_B:	DS	1	; 021C -- FD1: drive B format read from BIOS at startup
+WORKFMT_A:	DS	1	; 021D -- working copy of FD0 (updated by parser)
+WORKFMT_B:	DS	1	; 021E -- working copy of FD1 (updated by parser)
+CMDPTR:		DS	2	; 021F -- GETCH's scan pointer into the command tail
+RETADDR:	DS	2	; 0221 -- CCP return address, saved by START
+
+STACK		EQU	0263H	; local stack top (~60 bytes of headroom above the work area)
+
+	DS	0280H-$, 0	; pad to 384 bytes
+
+	SAVEBIN	"bin/assign.bin", 0100H, 0180H

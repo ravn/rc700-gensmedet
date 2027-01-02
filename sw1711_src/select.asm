@@ -160,4 +160,4 @@ LINE_RELEASED_MSG:
 
 	DS	020H, 0			; padding til 256 bytes
 
-	SAVEBIN	"rcselect.bin", 0100H, 0100H
+	SAVEBIN	"bin/select.bin", 0100H, 0100H

@@ -1,8 +1,14 @@
-; AUTOEXEC.COM — RC700/RC855 Autoexec Utility
+; AUTOEXEC.COM -- RC700/RC855 Autoexec Utility
 ; Version 1.0, 10.01.83
 ; COPYRIGHT (C) 1979 DIGITAL RESEARCH
 ;
-; Disassembled from SW1711-I8.imd system disk (1024 bytes)
+; THIS IS A DISASSEMBLED RECONSTRUCTION, NOT THE ORIGINAL SOURCE.
+;
+; Source: rcbios/sw1711_files/AUTOEXEC.COM (1024 bytes, loads at 0100H)
+;         from SW1711-I8.imd (rel.2.3 maxi system disk)
+;
+; Assembled with sjasmplus v1.24.1 USE_LUA=0.
+; Produces autoexec.bin, byte-identical to all 1024 bytes of AUTOEXEC.COM.
 ;
 ; PURPOSE:
 ;   Patches a user-specified command into the CCP's command buffer on the
@@ -24,80 +30,84 @@
 ;   (CCPCLR) to clear the command after the first boot.
 ;
 ; MACHINE DETECTION:
-;   Reads MTYPE variable at BIOS+36h (DA36h for 56K). This is the
-;   machine type byte: 0=RC700, 1=RC850/RC855, 2=ITT3290, 3=RC703.
-;   AUTOEXEC checks for 01h (RC855) to select the banner string.
+;   Reads MTYPE variable at WBOTE+33H (DA36H for 56K, rel.2.3 maxi).
+;   Machine type: 0=RC700, 1=RC850/RC855, 2=ITT3290, 3=RC703.
+;   AUTOEXEC checks for 01H (RC855) to select the banner string.
 ;
-; BIOS ADDRESSES (56K, DA00h jump table):
-;   DA1Bh = SELDSK    DA1Eh = SETTRK    DA21h = SETSEC
-;   DA24h = SETDMA    DA27h = READ      DA2Ah = WRITE
-;   DA36h = MTYPE (machine type variable)
+; BIOS ADDRESSES (56K, rel.2.3 maxi, DA00H jump table):
+;   DA1BH = SELDSK    DA1EH = SETTRK    DA21H = SETSEC
+;   DA24H = SETDMA    DA27H = READ      DA2AH = WRITE
+;   DA36H = MTYPE (WBOTE+33H: machine type variable)
 
-MTYPE	EQU	0DA36H		; BIOS MTYPE: 01h = RC850/RC855
-
-BDOS	EQU	0005H		; CP/M BDOS entry point
-WBOOT	EQU	0000H		; CP/M warm boot entry
-
+	DEVICE NOSLOT64K
 	ORG	0100H
+
+; ===== CP/M system =====
+BDOS		EQU	0005H		; CP/M BDOS entry point
+WBOOT		EQU	0000H		; CP/M warm boot entry
+
+; ===== BIOS data (56K, rel.2.3 maxi) =====
+MTYPE		EQU	0DA36H		; WBOTE+33H: machine type (01H = RC850/RC855)
+
+; ===== ASCII =====
+LF		EQU	00AH		; line feed
+CR		EQU	00DH		; carriage return
 
 ;========================================================
 ;= ENTRY POINT                                          =
 ;========================================================
 
-	JP	MAIN		; 0100
+	JP	MAIN			; 0100
 
 ;========================================================
 ;= STRING DATA ($-terminated for BDOS function 9)       =
 ;========================================================
 
-S_RC855:	DB	'RC855$'			; 0103
-S_RC700:	DB	'RC700$'			; 0109
-S_VER:	DB	'  Autoexec vers. 1.0  10.01.83'	; 010F
-	DB	0DH,0AH,0AH,'$'
+S_RC855:	DB	'RC855$'					; 0103
+S_RC700:	DB	'RC700$'					; 0109
+S_VER:		DB	'  Autoexec vers. 1.0  10.01.83'		; 010F
+		DB	CR,LF,LF,'$'
 
-S_CMD:	DB	'Enter command line to auto-execute,'	; 0131
-	DB	' then press <return>',0DH,0AH,'$'
+S_CMD:		DB	'Enter command line to auto-execute,'		; 0131
+		DB	' then press <return>',CR,LF,'$'
 
-S_WHEN_DO_YOU_WISH:	DB	0DH,0AH					; 016B
-	DB	'When do you wish to auto-execute'
-	DB	' the command line ?',0DH,0AH,0AH
-	DB	09H,'1 - after each cold- and warm-boot'
-	DB	0DH,0AH
-	DB	09H,'2 - after a cold boot only'
-	DB	0DH,0AH,0AH
-	DB	'Select option: $'
+S_WHEN_DO_YOU_WISH:	DB	CR,LF					; 016B
+		DB	'When do you wish to auto-execute'
+		DB	' the command line ?',CR,LF,LF
+		DB	09H,'1 - after each cold- and warm-boot'
+		DB	CR,LF
+		DB	09H,'2 - after a cold boot only'
+		DB	CR,LF,LF
+		DB	'Select option: $'
 
-S_INS1:	DB	0DH,0AH					; 01F6
-	DB	'Insert CP/M system disk to modify'
-	DB	' in drive A, then press <return>$'
+S_INS1:		DB	CR,LF					; 01F6
+		DB	'Insert CP/M system disk to modify'
+		DB	' in drive A, then press <return>$'
 
-S_INS2:	DB	0DH,0AH					; 023A
-	DB	'Insert CP/M system disk in drive A,'
-	DB	' then press <return>$'
+S_INS2:		DB	CR,LF					; 023A
+		DB	'Insert CP/M system disk in drive A,'
+		DB	' then press <return>$'
 
-S_BAD:	DB	0DH,0AH,'Bad sector$'			; 0274
-
-S_NOSY:	DB	0DH,0AH,'No system$'			; 0281
-
+S_BAD:		DB	CR,LF,'Bad sector$'			; 0274
+S_NOSY:		DB	CR,LF,'No system$'			; 0281
 S_ABORT:	DB	' on disk in drive A'			; 028D
-	DB	0DH,0AH,'Autoexec ABORTED$'
+		DB	CR,LF,'Autoexec ABORTED$'
 
-S_COPY:	DB	'COPYRIGHT (C) 1979 DIGITAL RESEARCH '	; 02B3
-COPYLN	EQU	$ - S_COPY	; 36 bytes (24h)
+S_COPY:		DB	'COPYRIGHT (C) 1979 DIGITAL RESEARCH '	; 02B3
+COPYLN		EQU	$ - S_COPY	; 36 bytes (24H)
 
 ;========================================================
 ;= BDOS CALL TRAMPOLINES                                =
 ;========================================================
 
-PRINT:	LD	C,09H		; BDOS function 9: print string	; 02D7
+PRINT:	LD	C,09H		; 02D7  BDOS function 9: print string
 	JP	BDOS
 
-RDCON:	LD	C,0AH		; BDOS function 10: read console buf ; 02DC
+RDCON:	LD	C,0AH		; 02DC  BDOS function 10: read console buf
 	JP	BDOS
 
 ;========================================================
-;= BIOS CALL TRAMPOLINES (56K addresses)                =
-;= Derived from 56 Kb BIOS names.                       =
+;= BIOS CALL TRAMPOLINES (56K, rel.2.3 maxi addresses)  =
 ;========================================================
 
 SELDSK:	JP	0DA1BH		; 02E1
@@ -107,8 +117,8 @@ SETDMA:	JP	0DA24H		; 02EA
 READ:	JP	0DA27H		; 02ED
 WRITE:	JP	0DA2AH		; 02F0
 
-; Machine type: read MTYPE variable at BIOS+36h.
-; Returns 01h for RC855, 00h for RC700.
+; Machine type: read MTYPE variable at WBOTE+33H.
+; Returns 01H for RC855, 00H for RC700.
 GMTYPE:	LD	A,(MTYPE)	; 02F3
 	RET			; 02F6
 
@@ -126,7 +136,7 @@ MAIN:	LD	SP,STACK	; 02F7  set up stack
 	JR	Z,PNAME		; yes: print "RC855"
 	LD	DE,S_RC700	; no: use "RC700"
 PNAME:	CALL	PRINT		; print machine name
-	LD	DE,S_VER	; " Autoexec vers. 1.0 ..."
+	LD	DE,S_VER	; "  Autoexec vers. 1.0 ..."
 	CALL	PRINT
 
 ;-- Get command from user --
@@ -270,7 +280,8 @@ CWFLAG:	DB	00H		; 03EA  cold/warm flag (0=cold only, 1=both)
 ; Console input buffer for command (BDOS fn 10 format)
 CMDBUF:	DB	50H		; 03EB  max length (80 chars)
 CMDLEN:	DB	00H		; 03EC  actual length (filled by BDOS)
-CMDTXT:	DS	80		; 03ED  command text
+CMDTXT:	DB	03AH		; 03ED  assembler residual in original binary
+	DS	79		; 03EE-043C
 
 ; Console input buffer for option / return key
 OPTBUF:	DB	01H		; 043D  max length (1 char)
@@ -285,4 +296,6 @@ SECEND	EQU	$		; 04C0
 	DS	20		; 04C0-04D3
 STACK	EQU	$		; 04D4
 
-	END
+	DS	0500H-$, 0	; pad to 1024 bytes
+
+	SAVEBIN	"bin/autoexec.bin", 0100H, 0400H
