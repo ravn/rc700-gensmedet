@@ -951,6 +951,6 @@ STACK_TOP	EQU	PROG_END+013H	; v2.0: 0776H  v1.2: 0713H
 	DB	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 	ENDIF
 	IF VERSION == 20
-	SAVEBIN "format20.bin",0100H,$-0100H
+	SAVEBIN "bin/format20.bin",0100H,$-0100H
 	ENDIF
-	SAVEBIN "format.bin",0100H,$-0100H	; v1.2: $=PROG_END (0 ekstra bytes)
+	SAVEBIN "bin/format.bin",0100H,$-0100H	; v1.2: $=PROG_END (0 ekstra bytes)

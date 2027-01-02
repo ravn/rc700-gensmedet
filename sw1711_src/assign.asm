@@ -288,4 +288,4 @@ STACK		EQU	0263H	; local stack top (~60 bytes of headroom above the work area)
 
 	DS	0280H-$, 0	; pad to 384 bytes
 
-	SAVEBIN	"assign.bin", 0100H, 0180H
+	SAVEBIN	"bin/assign.bin", 0100H, 0180H

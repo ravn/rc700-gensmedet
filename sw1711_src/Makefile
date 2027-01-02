@@ -10,26 +10,29 @@ REF_FORMAT20 = ../rc703-div-bios-typer/format.com
 
 all: verify
 
-select.bin: select.asm
+bin/select.bin: select.asm | bin
 	$(SJASMPLUS) select.asm
 
-assign.bin: assign.asm
+bin/assign.bin: assign.asm | bin
 	$(SJASMPLUS) assign.asm
 
-autoexec.bin: autoexec.asm
+bin/autoexec.bin: autoexec.asm | bin
 	$(SJASMPLUS) autoexec.asm
 
-format12.bin format20.bin: format.asm
+bin/format12.bin bin/format20.bin: format.asm | bin
 	$(SJASMPLUS) format.asm
-	mv format.bin format12.bin
+	mv bin/format.bin bin/format12.bin
 	$(SJASMPLUS) -DVERSION=20 format.asm
 
-verify: select.bin assign.bin autoexec.bin format12.bin format20.bin
-	cmp $(REF_SELECT)   select.bin   && echo "select   v1.0: BYTE-EKSAKT OK"
-	cmp $(REF_ASSIGN)   assign.bin   && echo "assign   v1.0: BYTE-EKSAKT OK"
-	cmp $(REF_AUTOEXEC) autoexec.bin && echo "autoexec v1.0: BYTE-EKSAKT OK"
-	cmp $(REF_FORMAT12) format12.bin && echo "format   v1.2: BYTE-EKSAKT OK"
-	cmp $(REF_FORMAT20) format20.bin && echo "format   v2.0: BYTE-EKSAKT OK"
+bin:
+	mkdir -p bin
+
+verify: bin/select.bin bin/assign.bin bin/autoexec.bin bin/format12.bin bin/format20.bin
+	cmp $(REF_SELECT)   bin/select.bin   && echo "select   v1.0: BYTE-EKSAKT OK"
+	cmp $(REF_ASSIGN)   bin/assign.bin   && echo "assign   v1.0: BYTE-EKSAKT OK"
+	cmp $(REF_AUTOEXEC) bin/autoexec.bin && echo "autoexec v1.0: BYTE-EKSAKT OK"
+	cmp $(REF_FORMAT12) bin/format12.bin && echo "format   v1.2: BYTE-EKSAKT OK"
+	cmp $(REF_FORMAT20) bin/format20.bin && echo "format   v2.0: BYTE-EKSAKT OK"
 
 clean:
-	rm -f select.bin assign.bin autoexec.bin format.bin format12.bin format20.bin
+	rm -rf bin

@@ -298,4 +298,4 @@ STACK	EQU	$		; 04D4
 
 	DS	0500H-$, 0	; pad to 1024 bytes
 
-	SAVEBIN	"autoexec.bin", 0100H, 0400H
+	SAVEBIN	"bin/autoexec.bin", 0100H, 0400H
