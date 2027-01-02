@@ -1,4 +1,4 @@
-; FORMAT.COM  RC700/RC702 — samlet kildetekst v1.2 og v2.0
+; FORMAT.COM  RC700/RC702 - samlet kildetekst v1.2 og v2.0
 ; Build: sjasmplus rcformat.asm              -> v1.2 (default)
 ;        sjasmplus --define=VERSION=20 ...  -> v2.0
 ; Reverse-engineered from rcbios/sw1711_files/FORMAT.COM
@@ -9,35 +9,35 @@
 ;
 ; Brugerdialog:
 ;   1. Vis maskine-banner (RC700/RC703/RC855) og versionsnummer.
-;   2. Vælg format-type:  8" SS/SD  |  8" DS/DD  |  5.25" DS/DD mini (auto ved DIP SW1 bit7=1).
-;      v2.0 tilføjer RC703 HD floppy (FORMAT_RC703=20H, 10 sek/spor, 80 cyl), auto-valgt ved MTYPE==3.
-;   3. Vælg drev A eller B.
-;   4. Bekræft "FORMAT DISKETTE IN DRIVE X (Y/N)?".
-;   5. Formatér, vis sporstæller (BCD), spørg om fortsæt (C) eller afslut (T).
+;   2. Vaelg format-type:  8" SS/SD  |  8" DS/DD  |  5.25" DS/DD mini (auto ved DIP SW1 bit7=1).
+;      v2.0 tilfoejer RC703 HD floppy (FORMAT_RC703=20H, 10 sek/spor, 80 cyl), auto-valgt ved MTYPE==3.
+;   3. Vaelg drev A eller B.
+;   4. Bekraeft "FORMAT DISKETTE IN DRIVE X (Y/N)?".
+;   5. Formater, vis sporstaeller (BCD), spoerg om fortsaet (C) eller afslut (T).
 ;
-; Spor-0 specialbehandling (blandet tæthed):
-;   8"-diske: spor 0 skal være IBM 3740-kompatibelt for at ROA375-firmware kan loade CP/M.
-;     Side 0 (FMTENT_SSSD):         FM,  26 sek, 128B/sek  — single density
-;     Side 1 (FMTENT_DSDD_8IN_T0S1):MFM, 26 sek, 256B/sek  — double density
+; Spor-0 specialbehandling (blandet taethed):
+;   8"-diske: spor 0 skal vaere IBM 3740-kompatibelt for at ROA375-firmware kan loade CP/M.
+;     Side 0 (FMTENT_SSSD):         FM,  26 sek, 128B/sek  - single density
+;     Side 1 (FMTENT_DSDD_8IN_T0S1):MFM, 26 sek, 256B/sek  - double density
 ;   5.25"-diske: tilsvarende krav fra ROA375-firmware.
 ;     Side 0 (FMTENT_MINI_T0S0):    FM,  16 sek, 128B/sek
 ;     Side 1 (FMTENT_MINI_T0S1):    MFM, 16 sek, 256B/sek
-;   Dataspor (spor 1+): MFM, hhv. 15×512B (8") eller 9×512B (5.25").
-;   RC703 HD floppy (v2.0): ingen blandet spor-0, MFM 10×512B direkte fra cylinder 0.
+;   Dataspor (spor 1+): MFM, hhv. 15x512B (8") eller 9x512B (5.25").
+;   RC703 HD floppy (v2.0): ingen blandet spor-0, MFM 10x512B direkte fra cylinder 0.
 ;
 ; Kommunikation med uPD765 FDC:
-;   Statusregister (port 4): polling af RQM (bit7) og DIO (bit6) før hver byte-overførsel.
-;     RQM=1,DIO=0 (80H): CPU må skrive til FDC-dataregistret (port 5).
-;     RQM=1,DIO=1 (C0H): CPU må læse fra FDC-dataregistret.
+;   Statusregister (port 4): polling af RQM (bit7) og DIO (bit6) foer hver byte-overfoersel.
+;     RQM=1,DIO=0 (80H): CPU maa skrive til FDC-dataregistret (port 5).
+;     RQM=1,DIO=1 (C0H): CPU maa laese fra FDC-dataregistret.
 ;   FORMAT TRACK-kommando (1 kommando-byte + 5 parametre):
-;     Byte 0: 0DH (FM) eller 4DH (MFM) — format-kommando.
-;     Byte 1: HD/US = (side<<2)|drev — hvilken side og drev.
-;     Byte 2: N — sektor-størrelses-kode (0=128B, 1=256B, 2=512B).
-;     Byte 3: SC — antal sektorer per spor.
-;     Byte 4: GPL — gap 3-længde.
-;     Byte 5: D — fyld-byte (0E5H = CP/M tomt).
-;   DMA (Am9517A kanal 1) overfører sektortabellen til FDC under FORMAT TRACK:
-;     SC×4 bytes: (Cylinder, Head, Record, N) per sektor — definerer sektornumre og rækkefølge.
+;     Byte 0: 0DH (FM) eller 4DH (MFM) - format-kommando.
+;     Byte 1: HD/US = (side<<2)|drev - hvilken side og drev.
+;     Byte 2: N - sektor-stoerrelses-kode (0=128B, 1=256B, 2=512B).
+;     Byte 3: SC - antal sektorer per spor.
+;     Byte 4: GPL - gap 3-laengde.
+;     Byte 5: D - fyld-byte (0E5H = CP/M tomt).
+;   DMA (Am9517A kanal 1) overfoerer sektortabellen til FDC under FORMAT TRACK:
+;     SCx4 bytes: (Cylinder, Head, Record, N) per sektor - definerer sektornumre og raekkefoelge.
 ;   BIOS WFITR-kald afventer FDC-interrupt efter kommandoen er sendt.
 ;   Seek/Recalibrate sendes direkte til FDC (SEEK=0FH, RECAL=07H) via FDC_SEEK/FDC_RECAL.
 
@@ -57,6 +57,8 @@ DMAAD1	EQU	0F2H			; DMA ch1 address lo (Am9517A)
 DMAAD1H	EQU	0F3H			; DMA ch1 address hi (Am9517A)
 BDOS	EQU	0005H			; BDOS entry point
 CTRL_C	EQU	003H			; ^C abort character
+LF	EQU	00AH			; line feed
+CR	EQU	00DH			; carriage return
 
 ; ===== uPD765 main status register bits =====
 ; Source: rcbios/src/FLOPPY.MAC FLO2/FLO3
@@ -101,7 +103,7 @@ MINI_DLY_VAL	EQU	01111H		; 4369: motor-on for RC703 (alle mini-typer)
 MINI_DLY_VAL	EQU	00BB8H		; 3000: motor-on for RC700 mini drive
 	ENDIF
 
-; ===== Version-afhængige PAD-bytes (assembler-residual, adskiller v1.2/v2.0) =====
+; ===== Version-afhaengige PAD-bytes (assembler-residual, adskiller v1.2/v2.0) =====
 	IF VERSION == 20
 BIOS_OFS_RC703_FN EQU	005CH		; ny BIOS-funktion i RC703-BIOS
 FORMAT_RC703	EQU	020H		; format-type identifikator for RC703 HD floppy
@@ -137,7 +139,7 @@ PAD_5T0S1_2	EQU	090H		; ubrugt padding i v1.2
 
 ; ===== Format table structure =====
 ; Entry[-1]=LAST_CYLINDER; entry[7] of type N = LAST_CYLINDER for type N+8.
-; BIOS_CALL ofs — kald BIOS jump-table entry via WBOTE-offset
+; BIOS_CALL ofs - kald BIOS jump-table entry via WBOTE-offset
 	MACRO BIOS_CALL ofs
 	LD	HL,(BIOS_WBOTE)
 	LD	DE,ofs
@@ -146,7 +148,7 @@ PAD_5T0S1_2	EQU	090H		; ubrugt padding i v1.2
 
 	ENDM
 
-; BIOS_CALL_H0 ofs — som BIOS_CALL men med LD B,0 (head=0) før JP
+; BIOS_CALL_H0 ofs - som BIOS_CALL men med LD B,0 (head=0) foer JP
 	MACRO BIOS_CALL_H0 ofs
 	LD	HL,(BIOS_WBOTE)
 	LD	DE,ofs
@@ -156,7 +158,7 @@ PAD_5T0S1_2	EQU	090H		; ubrugt padding i v1.2
 
 	ENDM
 
-; BIOS_CALL_DE ofs — som BIOS_CALL men kopierer DE->BC som argument
+; BIOS_CALL_DE ofs - som BIOS_CALL men kopierer DE->BC som argument
 	MACRO BIOS_CALL_DE ofs
 	LD	HL,(BIOS_WBOTE)
 	LD	B,D			; DE arg -> BC
@@ -194,7 +196,7 @@ LASTTRK_NEXT	DB	0		; dual-use: padding AND LAST_CYLINDER for next entry type
 
 ; FORMAT_TYPE: byte-offset ind i format-tabellen fra FMTENT_SSSD.
 ; Offset = indeks * SIZEOF(FMTENT) = indeks * 8.
-; FORMAT_TYPE-værdien, byte-offsets og entry-labels er alle den samme størrelse.
+; FORMAT_TYPE-vaerdien, byte-offsets og entry-labels er alle den samme stoerrelse.
 FORMAT_SSSD		EQU	0	; indeks 0, offset  0
 FORMAT_DSDD_8IN		EQU	FMTENT_DSDD_8IN-FMTENT_SSSD	; indeks 1, offset  8
 FORMAT_MINI		EQU	FMTENT_MINI-FMTENT_SSSD	; indeks 2, offset 16
@@ -239,7 +241,7 @@ DMA_ADDRESS:	DB	254,32		; init irrelevant; v1.2: assembler-fill (FEH,20H)
 DMA_BYTE_COUNT:	DB	0,0		; DMA byte count (set to SECTORS_PER_TRK*4 at runtime)
 
 ; ===== Sector ID table buffer (SECTOR_ID_TABLE, 0114H-0193H = 128 bytes) =====
-; Initial content irrelevant — overwritten at runtime. v1.2: assembler-residual, v2.0: ^Z-fill.
+; Initial content irrelevant - overwritten at runtime. v1.2: assembler-residual, v2.0: ^Z-fill.
 SECTOR_ID_TABLE:
 	IF VERSION == 20
 	DB	26,26,26,26,26,26,26,26
@@ -280,7 +282,7 @@ SECTOR_ID_TABLE:
 	DB	77			; 0194H  LAST_CYLINDER for 8" SS/SD: 77 cylinders
 
 ; ===== Format tables (0195H-01C3H) =====
-; FMTENT_MINI_T0S1: 7 bytes only — LTRKN overlaps first byte of MAIN.
+; FMTENT_MINI_T0S1: 7 bytes only - LTRKN overlaps first byte of MAIN.
 
 ; 0195  8" SS/SD      FM  N=0(128B) SC=26 GPL=1BH  LTRKN=77
 FMTENT_SSSD	FMTENT {FMT_FM,FMT_N0,26,FMT_GPL_FM,FMT_FILL,PAD_SSSD_1,PAD_SSSD_2,LASTTRK_8IN}
@@ -295,8 +297,8 @@ FMTENT_MINI	FMTENT {FMT_MFM,FMT_N2,9,FMT_GPL_MFM,FMT_FILL,PAD_MINI_1,PAD_MINI_2,
 FMTENT_DSDD_8IN_T0S1	FMTENT {FMT_MFM,FMT_N1,26,FMT_GPL_T0S1,FMT_FILL,PAD_8INT0_1,PAD_8INT0_2,LASTTRK_5IN}
 
 ; v1.2 01B5 / v2.0 01B6  5.25" trk0 s0 FM  N=0(128B) SC=16 GPL=1BH
-; v2.0: 7 bytes (no LTRKN) — FMTENT_MINI_T0S1.CMD (FMT_MFM=40H) overlapper LTRKN-position
-; v1.2: 8 bytes             — LTRKN=LASTTRK_5IN=24H
+; v2.0: 7 bytes (no LTRKN) - FMTENT_MINI_T0S1.CMD (FMT_MFM=40H) overlapper LTRKN-position
+; v1.2: 8 bytes             - LTRKN=LASTTRK_5IN=24H
 	IF VERSION == 20
 FMTENT_MINI_T0S0:
 	DB	FMT_FM,FMT_N0,16,FMT_GPL_FM,FMT_FILL,PAD_5T0S0_1,PAD_5T0S0_2
@@ -318,8 +320,8 @@ FMTENT_RC703:
 
 ; ===== CODE (01C4H) =====
 
-; Initialiser stak og patch BIOS_WFITR med adressen på WFITR-indgangen.
-; Læs MTYPE for at vælge maskine-banner (RC700 eller RC855).
+; Initialiser stak og patch BIOS_WFITR med adressen paa WFITR-indgangen.
+; Laes MTYPE for at vaelge maskine-banner (RC700 eller RC855).
 MAIN:
 	LD	SP,STACK_TOP		; 01C4
 ; Patch BIOS_WFITR+1 med den aktuelle WFITR-adresse (WBOTE+offset).
@@ -327,7 +329,7 @@ MAIN:
 	LD	DE,BIOS_OFS_WFITR	; 01CA
 	ADD	HL,DE			; 01CD
 	LD	(BIOS_WFITR+1),HL	; 01CE
-; Læs MTYPE fra BIOS-datatabellen: 0=RC700, ellers RC855.
+; Laes MTYPE fra BIOS-datatabellen: 0=RC700, ellers RC855.
 	LD	HL,(00001H)		; 01D1
 	LD	DE,BIOS_OFS_MTYPE	; 01D4
 	ADD	HL,DE			; 01D7
@@ -417,7 +419,7 @@ WAIT_RETURN_KEY:
 	CALL	BDOS_GETC		; 0255
 	CP	CTRL_C			; 0258  ^C
 	JP	Z,0			; 025A  abort
-	CP	00DH			; 025D  Enter/Return?
+	CP	CR			; 025D  Enter/Return?
 	JP	NZ,WAIT_RETURN_KEY	; 025F  no -> wait
 ASK_YN:
 	LD	DE,S_FMT_DRIVE		; 0262  "FORMAT DISKETTE IN DRIVE X (Y/N) ? $"
@@ -436,14 +438,14 @@ ASK_YN:
 	JP	Z,DO_FORMAT		; 0279  -> begin format
 	JP	ASK_YN			; 027C  invalid -> retry
 
-; Formatering bekræftet. Nulstil tæller, vælg drev, hjem til spor 0.
-; Check DIP-switch: 5.25" drev kræver forlænget motor-on tid.
+; Formatering bekraeftet. Nulstil taeller, vaelg drev, hjem til spor 0.
+; Check DIP-switch: 5.25" drev kraever forlaenget motor-on tid.
 DO_FORMAT:
 	LD	DE,S_TRKCOUNT		; 027F  "NUMBER OF FORMATTED TRACKS 000$"
 	CALL	BDOS_PUTS		; 0282
 	XOR	A			; 0285  = LD A,0
-	LD	(TRKLO_BCD),A		; 0286  nulstil BCD-tæller lo
-	LD	(TRKHI_BCD),A		; 0289  nulstil BCD-tæller hi
+	LD	(TRKLO_BCD),A		; 0286  nulstil BCD-taeller lo
+	LD	(TRKHI_BCD),A		; 0289  nulstil BCD-taeller hi
 	LD	A,(DRIVE_NUM)		; 028C  A = drev
 	LD	C,A			; 028F  C = drev (arg til SELDSK)
 	CALL	BIOS_SELDSK		; 0290
@@ -452,7 +454,7 @@ DO_FORMAT:
 	AND	080H			; 0298  bit7: 1=5.25" mini drive, 0=8" maxi drive
 	JP	Z,.format_dispatch	; 8" drive -> no extra delay
 	IF VERSION == 20
-	LD	A,(MTYPE)		; RC700/RC703 = forlænget motor-tid
+	LD	A,(MTYPE)		; RC700/RC703 = forlaenget motor-tid
 	CP	000H			; RC700?
 	JP	Z,.set_mini_delay
 	CP	003H			; RC703?
@@ -466,9 +468,9 @@ DO_FORMAT:
 	ENDIF
 	LD	HL,MINI_DLY_VAL		; 5.25": extend motor-on timer
 	LD	(EXCNT1),HL		; EXCNT1 <- delay ticks
-; Vælg formateringssti baseret på FORMAT_TYPE.
-; SS/SD: ingen spor-0-specialbehandling, gå direkte til datalæsning.
-; DS/DD: formatér spor 0 separat (blandet tæthed) før dataspor.
+; Vaelg formateringssti baseret paa FORMAT_TYPE.
+; SS/SD: ingen spor-0-specialbehandling, gaa direkte til datalaesning.
+; DS/DD: formater spor 0 separat (blandet taethed) foer dataspor.
 .format_dispatch:
 	LD	A,(FORMAT_TYPE)		; 02A3  A = format-type
 	CP	FORMAT_DSDD_8IN		; 02A6  8" DS/DD?
@@ -480,14 +482,14 @@ DO_FORMAT:
 	JP	Z,.fmt_rc703
 
 	ENDIF
-	LD	A,000H			; SS/SD: første dataspor = 0
+	LD	A,000H			; SS/SD: foerste dataspor = 0
 	LD	(FIRST_DATA_CYL),A	; 02B2
 	LD	DE,FMTENT_SSSD		; 02B5  tabel-base
 	LD	HL,(FORMAT_TYPE)	; 02B8  HL = offset fra FORMAT_TYPE
 	ADD	HL,DE			; 02BB  HL = format-entry
 	JP	.load_fmt_params	; 02BC
 
-; Spor 0 for 5.25" DS/DD mini: blandet tæthed.
+; Spor 0 for 5.25" DS/DD mini: blandet taethed.
 ; Side 0: FM 16 sek 128B (FMTENT_MINI_T0S0)
 ; Side 1: MFM 16 sek 256B (FMTENT_MINI_T0S1)
 .fmt_mini_track0:
@@ -514,15 +516,15 @@ DO_FORMAT:
 	JP	.fmt_track1_onwards	; 02F7
 
 	IF VERSION == 20
-; RC703 HD floppy: ingen blandet spor-0 tæthed — formatér direkte fra cylinder 0.
+; RC703 HD floppy: ingen blandet spor-0 taethed - formater direkte fra cylinder 0.
 .fmt_rc703:
-	LD	A,000H			; første dataspor = cylinder 0
+	LD	A,000H			; foerste dataspor = cylinder 0
 	LD	(FIRST_DATA_CYL),A
 	LD	HL,FMTENT_RC703
 	JP	.load_fmt_params
 
 	ENDIF
-; Spor 0 for 8" DS/DD maxi: blandet tæthed (IBM 3740-kompatibel).
+; Spor 0 for 8" DS/DD maxi: blandet taethed (IBM 3740-kompatibel).
 ; Side 0: FM 26 sek 128B (FMTENT_SSSD)
 ; Side 1: MFM 26 sek 256B (FMTENT_DSDD_8IN_T0S1)
 .fmt_maxi_track0:
@@ -547,7 +549,7 @@ DO_FORMAT:
 	CALL	FDC_FORMAT_TRK		; 0329
 	CALL	CHECK_RESULT		; 032C
 	CALL	UPDATE_COUNTER		; 032F
-; Dataspor (spor 1 og frem). Sæt FIRST_DATA_CYL=1 (første dataspor = cylinder 1
+; Dataspor (spor 1 og frem). Saet FIRST_DATA_CYL=1 (foerste dataspor = cylinder 1
 ; for DS, cylinder 0 for SS). Beregn format-entry fra FORMAT_TYPE-offset.
 .fmt_track1_onwards:
 	LD	A,001H			; 0332  DS: dataspor starter ved cyl 1
@@ -555,23 +557,23 @@ DO_FORMAT:
 	LD	DE,FMTENT_SSSD		; 0337  tabel-base
 	LD	HL,(FORMAT_TYPE)	; 033A  HL = offset
 	ADD	HL,DE			; 033D  HL = format-entry
-; Indlæs format-parametre: CURRENT_CYL fra FIRST_DATA_CYL, LAST_CYLINDER fra entry[-1].
+; Indlaes format-parametre: CURRENT_CYL fra FIRST_DATA_CYL, LAST_CYLINDER fra entry[-1].
 .load_fmt_params:
-	LD	A,(FIRST_DATA_CYL)	; 033E  første dataspor
+	LD	A,(FIRST_DATA_CYL)	; 033E  foerste dataspor
 	LD	(CURRENT_CYL),A		; 0341  CURRENT_CYL = startcylinder
 	DEC	HL			; 0344  entry[-1] = LAST_CYLINDER
 	LD	A,(HL)			; 0345
 	LD	(LAST_CYLINDER),A	; 0346
 	INC	HL			; 0349  HL tilbage til entry
-; Formatér én cylinder (begge sider for DS).
-; Seek -> byg sektortabel -> FDC FORMAT TRACK -> check resultat -> opdater tæller.
+; Formater en cylinder (begge sider for DS).
+; Seek -> byg sektortabel -> FDC FORMAT TRACK -> check resultat -> opdater taeller.
 .format_track_loop:
 	PUSH	HL			; 034A  gem format-entry ptr
 	LD	A,(CURRENT_CYL)		; 034B  A = cylinder
 	LD	C,A			; 034E  C = cylinder (arg til SETTRK)
 	CALL	BIOS_SETTRK		; 034F
 	CALL	SEEK_TRK		; 0352
-	LD	A,000H			; 0355  formatér side 0 først
+	LD	A,000H			; 0355  formater side 0 foerst
 	LD	(CURRENT_SIDE),A	; 0357
 	POP	HL			; 035A  genhent entry ptr
 	CALL	BUILD_SECTAB		; 035B
@@ -581,22 +583,22 @@ DO_FORMAT:
 	LD	A,(DOUBLE_SIDED)	; 0367  A = DS-flag
 	CP	000H			; 036A  enkeltsidet?
 	JP	Z,.next_cylinder	; 036C  ja -> spring side 1 over
-	LD	A,001H			; 036F  formatér side 1
+	LD	A,001H			; 036F  formater side 1
 	LD	(CURRENT_SIDE),A	; 0371
 	CALL	SEEK_TRK		; 0374
 	CALL	BUILD_SECTAB		; 0377
 	CALL	FDC_FORMAT_TRK		; 037A
 	CALL	CHECK_RESULT		; 037D
-; Avancér CURRENT_CYL. Slut når CURRENT_CYL >= LAST_CYLINDER.
+; Avancer CURRENT_CYL. Slut naar CURRENT_CYL >= LAST_CYLINDER.
 .next_cylinder:
 	LD	A,(LAST_CYLINDER)	; 0380  B = sidste cylinder
 	LD	B,A			; 0383
 	LD	A,(CURRENT_CYL)		; 0384  A = aktuel cylinder
-	INC	A			; 0387  A = næste
-	CP	B			; 0388  næste >= sidste?
+	INC	A			; 0387  A = naeste
+	CP	B			; 0388  naeste >= sidste?
 	LD	(CURRENT_CYL),A		; 0389  gem CURRENT_CYL (flags bevares)
-	JP	P,.format_complete	; 038C  ja -> færdig
-	JP	.format_track_loop	; 038F  nej -> fortsæt
+	JP	P,.format_complete	; 038C  ja -> faerdig
+	JP	.format_track_loop	; 038F  nej -> fortsaet
 
 .format_complete:
 	LD	DE,S_COMPLETED		; 0392  "FORMAT COMPLETED$"
@@ -604,8 +606,8 @@ DO_FORMAT:
 	JP	ASK_CONTINUE		; 0398
 
 ; Byg sektortabel i SECTOR_ID_TABLE til brug af FDC FORMAT TRACK-kommandoen.
-; Hvert element: 4 bytes (C=cylinder, H=side, R=sektornummer, N=størrelse).
-; Sætter DMA-adressen til SECTOR_ID_TABLE og programmerer DMA-controlleren.
+; Hvert element: 4 bytes (C=cylinder, H=side, R=sektornummer, N=stoerrelse).
+; Saetter DMA-adressen til SECTOR_ID_TABLE og programmerer DMA-controlleren.
 BUILD_SECTAB:
 	PUSH	HL			; 039B  gem entry ptr
 	LD	DE,SECTOR_ID_TABLE	; 039C  DMA-destination = SECTOR_ID_TABLE
@@ -619,8 +621,8 @@ BUILD_SECTAB:
 	LD	A,(HL)			; 03AA  A = SC
 	LD	(SECTORS_PER_TRK),A	; 03AB
 	LD	HL,SECTOR_ID_TABLE	; 03AE  HL -> sektortabel
-	LD	B,000H			; 03B1  B = sektor-tæller
-; Udfyld sektortabel: én post per sektor (Cylinder, Head, Record, N-size)
+	LD	B,000H			; 03B1  B = sektor-taeller
+; Udfyld sektortabel: en post per sektor (Cylinder, Head, Record, N-size)
 .sector_loop:
 	INC	B			; 03B3  B = Record (sektornummer 1..SC)
 	LD	A,(CURRENT_CYL)		; 03B4  A = Cylinder
@@ -636,7 +638,7 @@ BUILD_SECTAB:
 	INC	HL			; 03C4
 	LD	A,(SECTORS_PER_TRK)	; 03C5  A = SC (sektorer per spor)
 	CP	B			; 03C8  alle sektorer udfyldt?
-	JP	NZ,.sector_loop		; 03C9  nej -> næste
+	JP	NZ,.sector_loop		; 03C9  nej -> naeste
 	OR	A			; 03CC  ryd carry inden RLCA
 ; DMA_BYTE_COUNT = SECTORS_PER_TRK * 4 bytes (4 bytes per sektor-ID)
 	LD	A,(SECTORS_PER_TRK)	; 03CD
@@ -647,13 +649,13 @@ BUILD_SECTAB:
 	POP	HL			; 03D8
 	RET				; 03D9
 
-; Program DMA-kanal 1 til at overføre sektortabellen (SECTOR_ID_TABLE) til FDC
-; under FORMAT TRACK-kommandoen. DMA kører fra SECTOR_ID_TABLE i hukommelsen.
+; Program DMA-kanal 1 til at overfoere sektortabellen (SECTOR_ID_TABLE) til FDC
+; under FORMAT TRACK-kommandoen. DMA koerer fra SECTOR_ID_TABLE i hukommelsen.
 DMA_SETUP:
 	DI				; 03DA
 	LD	A,005H			; 03DB  mask kanal 1
 	OUT	(DMAMAS),A		; 03DD
-	LD	A,049H			; 03DF  mode: ch1 læs fra hukommelse
+	LD	A,049H			; 03DF  mode: ch1 laes fra hukommelse
 	OUT	(DMAMOD),A		; 03E1
 	OUT	(0FCH),A		; 03E3  nulstil flip-flop
 	LD	HL,SECTOR_ID_TABLE	; 03E5  DMA-adresse = SECTOR_ID_TABLE
@@ -715,7 +717,7 @@ FDC_FORMAT_TRK:
 	EI				; 0440
 	RET				; 0441
 
-; Vent på FDC-interrupt via BIOS WFITR, tjek resultatbytes.
+; Vent paa FDC-interrupt via BIOS WFITR, tjek resultatbytes.
 ; C bit1 = write-protect fejl, B bit3-7 = andre skrivefejl.
 CHECK_RESULT:
 	PUSH	HL			; 0442
@@ -729,18 +731,18 @@ CHECK_RESULT:
 	POP	HL			; 0452
 	RET				; 0453
 
-; Inkrementer sporspor-tæller (BCD) og udskriv den nye værdi
+; Inkrementer sporspor-taeller (BCD) og udskriv den nye vaerdi
 ; ved at overprinte de 3 tal med 3 backspace + 3 nye cifre.
 UPDATE_COUNTER:
 	PUSH	HL			; 0454
-; BCD-inkrement af to-byte tæller (TRKHI_BCD:TRKLO_BCD)
+; BCD-inkrement af to-byte taeller (TRKHI_BCD:TRKLO_BCD)
 	LD	A,(TRKLO_BCD)		; 0455
-	OR	A			; 0458  sæt flags
+	OR	A			; 0458  saet flags
 	INC	A			; 0459
-	DAA				; 045A  BCD-justér
+	DAA				; 045A  BCD-juster
 	LD	(TRKLO_BCD),A		; 045B
-	JP	NC,.skip_hundreds	; 045E  intet carry -> færdig
-	LD	A,(TRKHI_BCD)		; 0461  inkrementér hundrede-cifre
+	JP	NC,.skip_hundreds	; 045E  intet carry -> faerdig
+	LD	A,(TRKHI_BCD)		; 0461  inkrementer hundrede-cifre
 	INC	A			; 0464
 	LD	(TRKHI_BCD),A		; 0465
 .skip_hundreds:
@@ -753,7 +755,7 @@ UPDATE_COUNTER:
 	CALL	BDOS			; 046F
 	POP	BC			; 0472
 	DEC	B			; 0473
-	JP	NZ,.backspace_loop	; 0474  løkke 3x
+	JP	NZ,.backspace_loop	; 0474  loekke 3x
 	LD	A,(TRKHI_BCD)		; 0477  hundrede-ciffer
 	AND	00FH			; 047A  lav nibble
 	ADD	A,030H			; 047C  -> ASCII
@@ -761,7 +763,7 @@ UPDATE_COUNTER:
 	LD	C,002H			; 047F
 	CALL	BDOS			; 0481  udskriv hundrede
 	LD	A,(TRKLO_BCD)		; 0484
-	AND	0F0H			; 0487  høj nibble = tiere
+	AND	0F0H			; 0487  hoej nibble = tiere
 	SRL	A			; 0489
 	SRL	A			; 048B
 	SRL	A			; 048D
@@ -780,11 +782,11 @@ UPDATE_COUNTER:
 	RET				; 04A7
 
 ; Seek til CURRENT_CYL med BIOS-verificering.
-; v2.0: udvidet retry-logik — ekstra recal hvis ST0 bit4 (AT) sat.
+; v2.0: udvidet retry-logik - ekstra recal hvis ST0 bit4 (AT) sat.
 SEEK_TRK:
 	CALL	FDC_SEEK
 	CALL	BIOS_WFITR		; B = ST0
-; Tjek at BIOS bekræfter seek: forventet ST0 = drive | 020H
+; Tjek at BIOS bekraefter seek: forventet ST0 = drive | 020H
 	LD	A,(DRIVE_NUM)
 	ADD	A,020H			; forventet ST0: seek_end | drive
 	CP	B			; matcher?
@@ -792,15 +794,15 @@ SEEK_TRK:
 	CALL	FDC_RECAL		; nej -> recalibrer
 	CALL	BIOS_WFITR
 	IF VERSION == 20
-; v2.0: tjek ST0 bit4 (AT=Abnormal Terminate) — sæt = ekstra recalibrer
+; v2.0: tjek ST0 bit4 (AT=Abnormal Terminate) - saet = ekstra recalibrer
 	LD	A,B			; ST0 fra BIOS_WFITR
 	AND	010H			; bit4: AT?
-	JP	Z,.seek_retry		; nej -> prøv seek direkte
+	JP	Z,.seek_retry		; nej -> proev seek direkte
 	CALL	FDC_RECAL		; ja -> ekstra recalibrer
 	CALL	BIOS_WFITR
 .seek_retry:
 	ENDIF
-	CALL	FDC_SEEK		; prøv seek igen
+	CALL	FDC_SEEK		; proev seek igen
 	CALL	BIOS_WFITR
 	RET
 ERR_WRITE:
@@ -818,13 +820,13 @@ ERR_WP:
 ; Vent til FDC er klar til at modtage en byte (RQM=1, DIO=0).
 ; Polles uden timeout.
 FDC_WAIT:
-	IN	A,(FDC)			; 04DA  læs main status register
+	IN	A,(FDC)			; 04DA  laes main status register
 	AND	FDC_RQM|FDC_DIO		; 04DC  mask bit7 (RQM) + bit6 (DIO)
 	CP	FDC_READY_W		; 04DE  RQM=1, DIO=0: klar til skrivning?
 	JP	NZ,FDC_WAIT		; 04E0  nej -> vent
 	RET				; 04E3
 
-; Recalibrate: flyt læsehoved til spor 0.
+; Recalibrate: flyt laesehoved til spor 0.
 ; Kommando 07H: cmd + drive-select.
 FDC_RECAL:
 	CALL	FDC_WAIT		; 04E4
@@ -835,7 +837,7 @@ FDC_RECAL:
 	OUT	(FDD),A			; 04F1
 	RET				; 04F3
 
-; Seek: flyt læsehoved til cylinder CURRENT_CYL.
+; Seek: flyt laesehoved til cylinder CURRENT_CYL.
 ; Kommando 0FH: cmd + drive-select + cylindernummer.
 FDC_SEEK:
 	CALL	FDC_WAIT		; 04F4
@@ -875,8 +877,8 @@ BDOS_GETC:
 	CALL	BDOS			; 053B
 	RET				; 053E
 
-; Formatering afsluttet. Spørg om C=fortsæt (format en diskette mere)
-; eller T=afslut (indsæt CP/M-diskette og afslut).
+; Formatering afsluttet. Spoerg om C=fortsaet (format en diskette mere)
+; eller T=afslut (indsaet CP/M-diskette og afslut).
 ASK_CONTINUE:
 	LD	DE,S_TYPE_T		; 053F  "TYPE  T  TO TERMINATE  $"
 	CALL	BDOS_PUTS		; 0542
