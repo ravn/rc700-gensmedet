@@ -316,6 +316,8 @@ static void draw_qr(void) {
  * ================================================================ */
 
 /* Format parameters for 8" maxi and 5.25" mini diskettes.
+ * These are the read-side complement of the FORMAT.COM track-0 write tables
+ * (FMTENT_SSSD / FMTENT_MINI_T0S0 / FMTENT_MINI_T0S1 — format-com/rcformat.asm).
  *
  * Indexed by [sector_size_code N][side], where sector size = 128 << N.
  *   eot  = last sector number (EOT parameter for FDC Read Data)

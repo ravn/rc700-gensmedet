@@ -491,6 +491,8 @@ RCHECK:
 ;= RC702 extension: multi-density track 0 head selection (EOTV split),        =
 ;= sector translation via TRANTB table, and LSTDSK/LSTTRK seek optimization. =
 ;= Standard DRI algorithm does not have this — it assumes uniform geometry.   =
+;= Track-0 mixed-density layout (FM side 0, MFM side 1) created by           =
+;= FORMAT.COM — see format-com/rcformat.asm FMTENT_* tables.                  =
 ;=                                                                            =
 ;=   S U P P O R T S   O N L Y   2 5 6   S E C T O R S   A N D   T R A C K S =
 ;=============================================================================

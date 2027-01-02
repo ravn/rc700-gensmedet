@@ -154,7 +154,9 @@ const disk_parameter_block dpb_maxi_256 = DISKDEF(26, 256, 2, 2048, 472, 128, 1,
  * layout, not "5.25 DD 512" as the old comment suggested. Preserved verbatim;
  * see tasks/todo.md follow-up for reconciliation. */
 
-/* Floppy Disk Format descriptors — one per FDC-level track format. */
+/* Floppy Disk Format descriptors — one per FDC-level track format.
+ * Track-0 entries (index 2–3) match FORMAT.COM FMTENT_SSSD / FMTENT_DSDD_8IN_T0S1
+ * (format-com/rcformat.asm). */
 const FDF fdf[4] = {
     { 26, 127,  0, 0, 26,  7, 77 },    /* 8" SS 128 B/S (FM)        */
     { 30, 511, 64, 2, 15, 27, 77 },    /* 8" DD 512 B/S (MFM)       */
